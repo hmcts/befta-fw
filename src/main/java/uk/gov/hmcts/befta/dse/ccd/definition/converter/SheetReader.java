@@ -4,6 +4,7 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.util.NumberToTextConverter;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,6 +12,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Objects;
@@ -141,7 +143,9 @@ public class SheetReader {
             CellType type = getCellType(cell);
 
             // Check cell type and get value using appropriate method
-            if (key.equals("LiveFrom") || key.equals("LiveTo")) {
+            if ("CaseType".equals(row.getSheet().getSheetName()) && "CaseTypesOrder".equalsIgnoreCase(key)) {
+                putCaseTypesOrder(rowJsonObject, cell, type, row.getRowNum() + 1);
+            } else if (key.equals("LiveFrom") || key.equals("LiveTo")) {
                 if (type != BLANK) {
                     rowJsonObject.put(key, ExcelProcessingUtils.getStringDateFromCell(cell));
                 } else {
@@ -164,6 +168,38 @@ public class SheetReader {
         }
 
         return rowJsonObject;
+    }
+
+    private void putCaseTypesOrder(ObjectNode result, Cell cell, CellType type, int row) {
+        String value;
+        if (type == BLANK) {
+            value = "";
+        } else if (type == NUMERIC) {
+            value = NumberToTextConverter.toText(cell.getNumericCellValue());
+        } else if (type == STRING) {
+            value = cell.getStringCellValue().trim();
+        } else {
+            throw invalidCaseTypesOrder(row, type.toString());
+        }
+        if (value.isEmpty()) {
+            result.put("CaseTypesOrder", "");
+            return;
+        }
+        final int order;
+        try {
+            order = new BigDecimal(value).intValueExact();
+        } catch (NumberFormatException | ArithmeticException exception) {
+            throw invalidCaseTypesOrder(row, value);
+        }
+        if (order < 1 || order > 99) {
+            throw invalidCaseTypesOrder(row, value);
+        }
+        result.put("CaseTypesOrder", order);
+    }
+
+    private DefinitionTransformerException invalidCaseTypesOrder(int row, String value) {
+        return new DefinitionTransformerException("Invalid CaseTypesOrder '" + value
+            + "' in sheet 'CaseType', row " + row + ": expected a whole number from 1 to 99");
     }
 
     /**
