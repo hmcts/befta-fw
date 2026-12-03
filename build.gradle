@@ -62,13 +62,14 @@ tasks.withType(Test) {
   useJUnitPlatform()
 
   testLogging {
+    events "failed"
     exceptionFormat = 'full'
+    showStandardStreams = false
   }
 }
 
 test {
   failFast = false
-  testLogging.showStandardStreams = true
   jvmArgs = [
     "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
     "--add-opens=java.base/java.lang=ALL-UNNAMED",
