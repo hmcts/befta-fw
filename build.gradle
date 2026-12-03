@@ -40,7 +40,7 @@ repositories {
 // end::repositories[]
 
 ext {
-    junitJupiterVersion = '5.14.4'
+    junitJupiterVersion = '5.14.5'
     definitionConverterMain = "uk.gov.hmcts.befta.dse.ccd.DefinitionConverter"
 }
 
@@ -183,19 +183,19 @@ dependencies {
 
     implementation group: 'com.github.rholder', name: 'guava-retrying', version: '2.0.0'
 
-    implementation group: 'com.launchdarkly', name: 'launchdarkly-java-server-sdk', version: '7.19.0'
+    implementation group: 'com.launchdarkly', name: 'launchdarkly-java-server-sdk', version: '7.19.2'
     implementation group: 'org.json', name: 'json', version: '20240303'
 
     implementation group: 'io.github.openfeign', name: 'feign-jackson', version: '13.2.1'
     testImplementation 'org.assertj:assertj-core:3.27.7'
-    testImplementation group: 'org.mockito', name: 'mockito-core', version: '5.24.0'
+    testImplementation group: 'org.mockito', name: 'mockito-core', version: '5.25.0'
     testImplementation group: 'org.mockito', name: 'mockito-inline', version: '5.2.0'
     testImplementation group: 'org.junit-pioneer', name: 'junit-pioneer', version: '2.3.0'
     testImplementation group: 'org.junit.jupiter', name: 'junit-jupiter-api', version: "${junitJupiterVersion}"
     testImplementation  group: 'org.junit.jupiter', name: 'junit-jupiter-params', version: "${junitJupiterVersion}"
     testRuntimeOnly  group: 'org.junit.jupiter', name: 'junit-jupiter-engine', version: "${junitJupiterVersion}"
-    testRuntimeOnly  group: 'org.junit.platform', name: 'junit-platform-commons', version: '1.14.4'
-    testRuntimeOnly  group: 'org.junit.platform', name: 'junit-platform-engine', version: '1.14.4'
+    testRuntimeOnly  group: 'org.junit.platform', name: 'junit-platform-commons', version: '1.14.5'
+    testRuntimeOnly  group: 'org.junit.platform', name: 'junit-platform-engine', version: '1.14.5'
 
 }
 // end::dependencies[]
