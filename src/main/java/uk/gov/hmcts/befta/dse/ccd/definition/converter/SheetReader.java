@@ -4,7 +4,7 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.ss.util.NumberToTextConverter;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,7 +12,6 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Objects;
@@ -26,7 +25,7 @@ public class SheetReader {
     private static final int HEADER_ROW = 2;
     private static final int DATA_START_ROW = 3;
     private ArrayList<String> keys;
-    private ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Populate complete JSON Object for a ccd definition sheet/tab
@@ -50,7 +49,7 @@ public class SheetReader {
             }
         }
 
-        if (sheetJsonArray.size() == 0) {
+        if (sheetJsonArray.isEmpty()) {
             sheetJsonArray.add(generateEmptyRow());
         }
 
@@ -81,7 +80,7 @@ public class SheetReader {
      * json structure so we can keep a record of the headers for purposes of a json
      * -> xlsx transformation
      * 
-     * @return
+     * @return jsonNode
      */
     private JsonNode generateEmptyRow() {
         ObjectNode rowJsonObject = objectMapper.createObjectNode();
@@ -94,11 +93,11 @@ public class SheetReader {
     /**
      * Get the CCD Header values on the sheet
      * 
-     * @param sheet
-     * @return Array of the headers the columns from a ccd definition sheet/tab
+     * @param sheet sheet
+     * @return List of the headers the columns from a ccd definition sheet/tab
      */
     private ArrayList<String> getHeaders(Sheet sheet) {
-        ArrayList<String> header = new ArrayList<String>();
+        ArrayList<String> header = new ArrayList<>();
         Iterator<Cell> cells = sheet.getRow(HEADER_ROW).cellIterator();
         while (cells.hasNext()) {
             Cell cell = cells.next();
@@ -143,7 +142,7 @@ public class SheetReader {
             CellType type = getCellType(cell);
 
             // Check cell type and get value using appropriate method
-            if ("CaseType".equals(row.getSheet().getSheetName()) && "CaseTypesOrder".equalsIgnoreCase(key)) {
+            if (CaseTypesOrderValue.isColumn(row.getSheet().getSheetName(), key)) {
                 putCaseTypesOrder(rowJsonObject, cell, type, row.getRowNum() + 1);
             } else if (key.equals("LiveFrom") || key.equals("LiveTo")) {
                 if (type != BLANK) {
@@ -175,31 +174,19 @@ public class SheetReader {
         if (type == BLANK) {
             value = "";
         } else if (type == NUMERIC) {
-            value = NumberToTextConverter.toText(cell.getNumericCellValue());
+            value = cell instanceof XSSFCell xssfCell
+                ? xssfCell.getRawValue() : Double.toString(cell.getNumericCellValue());
         } else if (type == STRING) {
             value = cell.getStringCellValue().trim();
         } else {
-            throw invalidCaseTypesOrder(row, type.toString());
+            throw CaseTypesOrderValue.invalid(row, type.toString());
         }
-        if (value.isEmpty()) {
-            result.put("CaseTypesOrder", "");
-            return;
+        Integer order = CaseTypesOrderValue.parse(value, row);
+        if (order == null) {
+            result.put(CaseTypesOrderValue.COLUMN, "");
+        } else {
+            result.put(CaseTypesOrderValue.COLUMN, order);
         }
-        final int order;
-        try {
-            order = new BigDecimal(value).intValueExact();
-        } catch (NumberFormatException | ArithmeticException exception) {
-            throw invalidCaseTypesOrder(row, value);
-        }
-        if (order < 1 || order > 99) {
-            throw invalidCaseTypesOrder(row, value);
-        }
-        result.put("CaseTypesOrder", order);
-    }
-
-    private DefinitionTransformerException invalidCaseTypesOrder(int row, String value) {
-        return new DefinitionTransformerException("Invalid CaseTypesOrder '" + value
-            + "' in sheet 'CaseType', row " + row + ": expected a whole number from 1 to 99");
     }
 
     /**
@@ -207,8 +194,8 @@ public class SheetReader {
      * library cannot detect 'Custom' cell type so we catch and model as blank and
      * handle later by column/header name
      * 
-     * @param cell
-     * @return CellType
+     * @param cell cell
+     * @return CellType cellType
      */
     private CellType getCellType(Cell cell) {
         CellType cellType;

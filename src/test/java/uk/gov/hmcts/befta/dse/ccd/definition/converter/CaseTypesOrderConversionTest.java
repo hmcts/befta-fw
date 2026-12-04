@@ -26,7 +26,8 @@ class CaseTypesOrderConversionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(doubles = {1.5, -1, 0, 100, 2147483648.0})
+    @ValueSource(doubles = {1.5, 1.0000000000000002, 98.99999999999999, 99.00000000000001,
+        -1, 0, 100, 2147483648.0})
     void shouldRejectInvalidNumbersBeforeConversion(double value) throws Exception {
         try (XSSFWorkbook workbook = new XSSFWorkbook()) {
             Cell cell = orderCell(workbook);
@@ -110,6 +111,21 @@ class CaseTypesOrderConversionTest {
 
             assertThat(new SheetReader().transformToJson(cell.getSheet()).get(0).get("CaseTypesOrder").intValue())
                 .isEqualTo(63);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.00000000000000001", "98.99999999999999999", "99.00000000000000001"})
+    void shouldValidateStoredNumericTextBeforeDoubleConversion(String value) throws Exception {
+        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+            var cell = (org.apache.poi.xssf.usermodel.XSSFCell) orderCell(workbook);
+            cell.setCellValue(1);
+            cell.getCTCell().setV(value);
+            SheetReader reader = new SheetReader();
+            Sheet sheet = cell.getSheet();
+
+            assertThatThrownBy(() -> reader.transformToJson(sheet))
+                .isInstanceOf(DefinitionTransformerException.class).hasMessageContaining(value);
         }
     }
 

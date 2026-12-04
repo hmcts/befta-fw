@@ -3,6 +3,7 @@ package uk.gov.hmcts.befta.dse.ccd.definition.converter;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 
@@ -28,12 +29,13 @@ import uk.gov.hmcts.befta.util.FileUtils;
  */
 public class JsonTransformer {
 
-    private ObjectMapper objectMapper = new ObjectMapper();
-    private SheetWriter sheetWriter = new SheetWriter();
-    private String jurisdiction;
-    private String inputFolderPath;
-    private String outputPath;
-    private CcdEnvironment forEnvironment;
+    private final ObjectMapper objectMapper = new ObjectMapper()
+        .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+    private final SheetWriter sheetWriter = new SheetWriter();
+    private final String jurisdiction;
+    private final String inputFolderPath;
+    private final String outputPath;
+    private final CcdEnvironment forEnvironment;
 
     private static final List<String> SHEET_NAMES = Arrays.asList("CaseEvent", "AuthorisationCaseEvent",
             "AuthorisationCaseField", "AuthorisationCaseState", "AuthorisationCaseType", "AuthorisationComplexType",
@@ -115,7 +117,7 @@ public class JsonTransformer {
         final XSSFWorkbook workbook = new XSSFWorkbook();
         getDefFileMap().forEach((key, value) -> sheetWriter.addSheetToXlxs(workbook,key,value));
 
-        String path = outputPath + File.separator + jurisdiction + ".xlsx";;
+        String path = outputPath + File.separator + jurisdiction + ".xlsx";
         try {
             FileOutputStream outputStream = new FileOutputStream(path);
             workbook.write(outputStream);
