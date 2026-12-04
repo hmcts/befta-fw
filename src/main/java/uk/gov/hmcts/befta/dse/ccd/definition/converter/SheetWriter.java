@@ -14,6 +14,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 public class SheetWriter {
 
@@ -22,15 +24,13 @@ public class SheetWriter {
 
     public XSSFWorkbook addSheetToXlxs(XSSFWorkbook workbook, String sheetName, ArrayNode sheetArrayNode) {
         setCellDateStyle(ExcelProcessingUtils.getExcelDateCellStyle(workbook));
-        if (sheetArrayNode.size() > 0) {
+        if (!sheetArrayNode.isEmpty()) {
             Sheet sheet = workbook.createSheet(sheetName);
             sheet.createRow(0).createCell(0).setCellValue(sheetName);
             sheet.createRow(1); // blank row required - normally contains description
             createHeaderRow(sheet, sheetArrayNode);
 
-            Iterator<JsonNode> iterator = sheetArrayNode.iterator();
-            while (iterator.hasNext()) {
-                JsonNode row = iterator.next();
+            for (JsonNode row : sheetArrayNode) {
                 writeRowToSheet(sheet, row);
             }
 
@@ -44,22 +44,20 @@ public class SheetWriter {
      * Create a row consisting of the column headers for the particular ccd
      * definition sheet/tab
      * 
-     * @param sheet
-     * @param sheetArrayNode
+     * @param sheet sheet
+     * @param sheetArrayNode sheetArrayNode
      */
     private void createHeaderRow(Sheet sheet, ArrayNode sheetArrayNode) {
-        Iterator<String> headers = sheetArrayNode.get(0).fieldNames();
-        ArrayList<String> keys = new ArrayList<>();
-
+        Set<String> headers = new LinkedHashSet<>();
+        for (JsonNode record : sheetArrayNode) {
+            record.fieldNames().forEachRemaining(column -> headers.add(
+                CaseTypesOrderValue.isColumn(sheet.getSheetName(), column) ? CaseTypesOrderValue.COLUMN : column));
+        }
+        ArrayList<String> keys = new ArrayList<>(headers);
         int nextRow = sheet.getPhysicalNumberOfRows();
         Row row = sheet.createRow(nextRow);
-        int columnIndex = 0;
-        while (headers.hasNext()) {
-            Cell cell = row.createCell(columnIndex);
-            String headerName = headers.next();
-            cell.setCellValue(headerName);
-            keys.add(headerName);
-            columnIndex++;
+        for (int columnIndex = 0; columnIndex < keys.size(); columnIndex++) {
+            row.createCell(columnIndex).setCellValue(keys.get(columnIndex));
         }
 
         setKeys(keys);
@@ -68,25 +66,34 @@ public class SheetWriter {
     /**
      * Generate a row on the excel sheet/tab from the json node
      * 
-     * @param sheet
-     * @param jsonNodeRow
+     * @param sheet sheet
+     * @param jsonNodeRow jsonNodeRow
      */
     private void writeRowToSheet(Sheet sheet, JsonNode jsonNodeRow) {
         int nextRow = sheet.getPhysicalNumberOfRows();
         Row row = sheet.createRow(nextRow);
-        Iterator<JsonNode> jsonNodeCellIterator = jsonNodeRow.elements();
-        int columnIndex = 0;
-        while (jsonNodeCellIterator.hasNext()) {
+        for (int columnIndex = 0; columnIndex < getKeys().size(); columnIndex++) {
             String column = getKeys().get(columnIndex);
             Cell cell = row.createCell(columnIndex);
-            JsonNode jsonCellObject = jsonNodeCellIterator.next();
+            JsonNode jsonCellObject = valueForColumn(jsonNodeRow, sheet.getSheetName(), column, row.getRowNum() + 1);
+            if (jsonCellObject == null || jsonCellObject.isNull()) {
+                continue;
+            }
+            if (CaseTypesOrderValue.isColumn(sheet.getSheetName(), column)) {
+                if (!jsonCellObject.isNumber() && !jsonCellObject.isTextual()) {
+                    throw CaseTypesOrderValue.invalid(row.getRowNum() + 1, jsonCellObject.toString());
+                }
+                Integer order = CaseTypesOrderValue.parse(jsonCellObject.asText(), row.getRowNum() + 1);
+                if (order != null) {
+                    cell.setCellValue(order);
+                }
+                continue;
+            }
 
             switch (jsonCellObject.getNodeType()) {
-            // todo if we change the read operations to read blank cells as null we will
-            // need to handle the corresponding write filtering here
             case STRING:
                 String value = jsonCellObject.asText();
-                if ((column.equals("LiveFrom") || column.equals("LiveTo")) && value.length() > 0) {
+                if ((column.equals("LiveFrom") || column.equals("LiveTo")) && !value.isEmpty()) {
                     try {
                         Date dt = new SimpleDateFormat("dd/MM/yy").parse(value);
                         cell.setCellValue(dt);
@@ -94,7 +101,7 @@ public class SheetWriter {
                     } catch (ParseException e) {
                         throw new RuntimeException(e);
                     }
-                } else if (value.length() > 0) {
+                } else if (!value.isEmpty()) {
                     cell.setCellValue(jsonCellObject.asText());
                 }
                 break;
@@ -104,8 +111,25 @@ public class SheetWriter {
             default:
                 throw new RuntimeException("not sure what data type this json node is");
             }
-            columnIndex++;
         }
+    }
+
+    private JsonNode valueForColumn(JsonNode record, String sheet, String column, int row) {
+        if (!CaseTypesOrderValue.isColumn(sheet, column)) {
+            return record.get(column);
+        }
+        JsonNode value = null;
+        Iterator<String> fields = record.fieldNames();
+        while (fields.hasNext()) {
+            String field = fields.next();
+            if (CaseTypesOrderValue.COLUMN.equalsIgnoreCase(field)) {
+                if (value != null) {
+                    throw CaseTypesOrderValue.invalid(row, "duplicate fields");
+                }
+                value = record.get(field);
+            }
+        }
+        return value;
     }
 
     private ArrayList<String> getKeys() {

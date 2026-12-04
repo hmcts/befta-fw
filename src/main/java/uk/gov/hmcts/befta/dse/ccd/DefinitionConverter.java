@@ -29,28 +29,21 @@ public class DefinitionConverter {
 
         String transformationKeyword = args[0];
         String inputPath = args[1];
-        String outputPath = null;
-        try {
-            switch (transformationKeyword) {
-            case "to-json":
-                outputPath = args.length > 2 ? args[2] : null;
-                boolean useJurisdictionAsFolder = args.length <= 3 || Boolean.parseBoolean(args[3]);
-                new ExcelTransformer(inputPath, outputPath, useJurisdictionAsFolder).transformToJson();
-                break;
-            case "to-excel":
-                String forEnvironment = args[2];
-                outputPath = args.length > 3 ? args[3] : null;
-                new JsonTransformer(CcdEnvironment.valueOf(forEnvironment.toUpperCase()), inputPath, outputPath)
-                        .transformToExcel();
-                break;
-            }
-            System.out.println("Definition conversion completed successfully.");
-
-        } catch (Exception ex) {
-            ex.printStackTrace();
-        } finally {
-
+        String outputPath;
+        switch (transformationKeyword) {
+        case "to-json":
+            outputPath = args.length > 2 ? args[2] : null;
+            boolean useJurisdictionAsFolder = args.length <= 3 || Boolean.parseBoolean(args[3]);
+            new ExcelTransformer(inputPath, outputPath, useJurisdictionAsFolder).transformToJson();
+            break;
+        case "to-excel":
+            String forEnvironment = args[2];
+            outputPath = args.length > 3 ? args[3] : null;
+            new JsonTransformer(CcdEnvironment.valueOf(forEnvironment.toUpperCase()), inputPath, outputPath)
+                    .transformToExcel();
+            break;
         }
+        System.out.println("Definition conversion completed successfully.");
     }
 
     private static void validateArgs(String[] args) throws IllegalArgumentException {
