@@ -1,11 +1,7 @@
 package uk.gov.hmcts.befta.dse.ccd.definition.converter;
 
-import static junit.framework.TestCase.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,86 +29,101 @@ public class EnvironmentURLUtilsTest {
 
     JsonNode caseEventJson;
 
-    private String CASE_TYPE_TEMPLATE = "[ {\n"
-            + "  \"LiveFrom\" : \"01/01/2017\",\n"
-            + "  \"LiveTo\" : \"\",\n"
-            + "  \"ID\" : \"AAT_AUTH_15\",\n"
-            + "  \"Name\" : \"Demo case AAT_AUTH_15\",\n"
-            + "  \"Description\" : \"Demonstrate everything CCD can do!\",\n"
-            + "  \"JurisdictionID\" : \"AUTOTEST1\",\n"
-            + "  \"PrintableDocumentsUrl\" : \"\",\n"
-            + "  \"RetriesTimeoutURLPrintEvent\" : \"\",\n"
-            + "  \"SecurityClassification\" : \"PUBLIC\",\n"
-            + "  \"CallbackGetCaseUrl\" : \"%s%s\",\n"
-            + "  \"RetriesGetCaseUrl\" : \"\"\n"
-            + "}, {\n"
-            + "  \"LiveFrom\" : \"01/01/2017\",\n"
-            + "  \"LiveTo\" : \"\",\n"
-            + "  \"ID\" : \"AAT_AUTH_3\",\n"
-            + "  \"Name\" : \"Demo case AAT_AUTH_3\",\n"
-            + "  \"Description\" : \"Demonstrate AAT_AUTH_3's capability\",\n"
-            + "  \"JurisdictionID\" : \"AUTOTEST1\",\n"
-            + "  \"PrintableDocumentsUrl\" : \"\",\n"
-            + "  \"RetriesTimeoutURLPrintEvent\" : \"\",\n"
-            + "  \"SecurityClassification\" : \"PUBLIC\",\n"
-            + "  \"CallbackGetCaseUrl\" : \"\",\n"
-            + "  \"RetriesGetCaseUrl\" : \"\"\n"
-            + "} ]\n";
+    private static final String CASE_TYPE_TEMPLATE = """
+        [
+          {
+            "LiveFrom": "01/01/2017",
+            "LiveTo": "",
+            "ID": "AAT_AUTH_15",
+            "Name": "Demo case AAT_AUTH_15",
+            "Description": "Demonstrate everything CCD can do!",
+            "JurisdictionID": "AUTOTEST1",
+            "PrintableDocumentsUrl": "",
+            "RetriesTimeoutURLPrintEvent": "",
+            "SecurityClassification": "PUBLIC",
+            "CallbackGetCaseUrl": "%s%s",
+            "RetriesGetCaseUrl": ""
+          },
+          {
+            "LiveFrom": "01/01/2017",
+            "LiveTo": "",
+            "ID": "AAT_AUTH_3",
+            "Name": "Demo case AAT_AUTH_3",
+            "Description": "Demonstrate AAT_AUTH_3's capability",
+            "JurisdictionID": "AUTOTEST1",
+            "PrintableDocumentsUrl": "",
+            "RetriesTimeoutURLPrintEvent": "",
+            "SecurityClassification": "PUBLIC",
+            "CallbackGetCaseUrl": "",
+            "RetriesGetCaseUrl": ""
+          }
+        ]
+        """;
 
-    private String CASE_EVENT_TO_FIELDS_TEMPLATE = "[ {\n" +
-            "  \"CaseTypeID\" : \"FT_MultiplePages\",\n" +
-            "  \"CaseEventID\" : \"createCase\",\n" +
-            "  \"CaseFieldID\" : \"TextFieldFName\",\n" +
-            "  \"PageID\" : \"MuliFormPage1\",\n" +
-            "  \"PageLabel\" : \"Case Multiple Pages: Page 1/3\",\n" +
-            "  \"CallBackURLMidEvent\" : \"%s%s\"\n" +
-            "}, {\n" +
-            " " +
-            "  \"CaseTypeID\" : \"FT_MultiplePages\",\n" +
-            "  \"CaseEventID\" : \"createCase\",\n" +
-            "  \"CaseFieldID\" : \"TextFieldMName\",\n" +
-            "  \"PageID\" : \"MuliFormPage2\",\n" +
-            "  \"PageLabel\" : \"Case Multiple Pages: Page 2/3\",\n" +
-            "  \"CallBackURLMidEvent\" : \"\"\n" +
-            "} ]\n";
+    private static final String CASE_EVENT_TO_FIELDS_TEMPLATE = """
+        [
+          {
+            "CaseTypeID": "FT_MultiplePages",
+            "CaseEventID": "createCase",
+            "CaseFieldID": "TextFieldFName",
+            "PageID": "MuliFormPage1",
+            "PageLabel": "Case Multiple Pages: Page 1/3",
+            "CallBackURLMidEvent": "%s%s"
+          },
+          {
+            "CaseTypeID": "FT_MultiplePages",
+            "CaseEventID": "createCase",
+            "CaseFieldID": "TextFieldMName",
+            "PageID": "MuliFormPage2",
+            "PageLabel": "Case Multiple Pages: Page 2/3",
+            "CallBackURLMidEvent": ""
+          }
+        ]
+        """;
 
-    private String CASE_EVENT_CONTENT_TEMPLATE = "[ {\n" +
-            "  \"CaseTypeID\" : \"FT_NoCAutoApprovalCaseType\",\n" +
-            "  \"ID\" : \"createCase\",\n" +
-            "  \"Name\" : \"Create Case\",\n" +
-            "  \"Description\" : \"\",\n" +
-            "  \"CallBackURLAboutToStartEvent\" : \"\",\n" +
-            "  \"RetriesTimeoutAboutToStartEvent\" : \"\",\n" +
-            "  \"CallBackURLAboutToSubmitEvent\" : \"\",\n" +
-            "  \"RetriesTimeoutURLAboutToSubmitEvent\" : \"\",\n" +
-            "  \"CallBackURLSubmittedEvent\" : \"\",\n" +
-            "  \"RetriesTimeoutURLSubmittedEvent\" : \"\",\n" +
-            "  \"SecurityClassification\" : \"Public\"\n" +
-            "}, {\n" +
-            "  \"CaseTypeID\" : \"FT_NoCAutoApprovalCaseType\",\n" +
-            "  \"ID\" : \"nocRequest_autoApproval\",\n" +
-            "  \"Name\" : \"NoC Request\",\n" +
-            "  \"Description\" : \"Notice of Change Request\",\n" +
-            "  \"CallBackURLAboutToStartEvent\" : \"\",\n" +
-            "  \"RetriesTimeoutAboutToStartEvent\" : \"\",\n" +
-            "  \"CallBackURLAboutToSubmitEvent\" : \"\",\n" +
-            "  \"RetriesTimeoutURLAboutToSubmitEvent\" : \"\",\n" +
-            "  \"CallBackURLSubmittedEvent\" : \"%s%s\",\n" +
-            "  \"RetriesTimeoutURLSubmittedEvent\" : \"\",\n" +
-            "  \"SecurityClassification\" : \"Public\"\n" +
-            "}, {\n" +
-            "  \"CaseTypeID\" : \"FT_NoCAutoApprovalCaseType\",\n" +
-            "  \"ID\" : \"ApplyNoCDecision\",\n" +
-            "  \"Name\" : \"Apply NoC Decision\",\n" +
-            "  \"Description\" : \"Apply Notice of Change Request\",\n" +
-            "  \"CallBackURLAboutToStartEvent\" : \"%s%s\",\n" +
-            "  \"RetriesTimeoutAboutToStartEvent\" : \"\",\n" +
-            "  \"CallBackURLAboutToSubmitEvent\" : \"\",\n" +
-            "  \"RetriesTimeoutURLAboutToSubmitEvent\" : \"\",\n" +
-            "  \"CallBackURLSubmittedEvent\" : \"\",\n" +
-            "  \"RetriesTimeoutURLSubmittedEvent\" : \"\",\n" +
-            "  \"SecurityClassification\" : \"Public\"\n" +
-            "} ]";
+    private static final String CASE_EVENT_CONTENT_TEMPLATE = """
+        [
+          {
+            "CaseTypeID": "FT_NoCAutoApprovalCaseType",
+            "ID": "createCase",
+            "Name": "Create Case",
+            "Description": "",
+            "CallBackURLAboutToStartEvent": "",
+            "RetriesTimeoutAboutToStartEvent": "",
+            "CallBackURLAboutToSubmitEvent": "",
+            "RetriesTimeoutURLAboutToSubmitEvent": "",
+            "CallBackURLSubmittedEvent": "",
+            "RetriesTimeoutURLSubmittedEvent": "",
+            "SecurityClassification": "Public"
+          },
+          {
+            "CaseTypeID": "FT_NoCAutoApprovalCaseType",
+            "ID": "nocRequest_autoApproval",
+            "Name": "NoC Request",
+            "Description": "Notice of Change Request",
+            "CallBackURLAboutToStartEvent": "",
+            "RetriesTimeoutAboutToStartEvent": "",
+            "CallBackURLAboutToSubmitEvent": "",
+            "RetriesTimeoutURLAboutToSubmitEvent": "",
+            "CallBackURLSubmittedEvent": "%s%s",
+            "RetriesTimeoutURLSubmittedEvent": "",
+            "SecurityClassification": "Public"
+          },
+          {
+            "CaseTypeID": "FT_NoCAutoApprovalCaseType",
+            "ID": "ApplyNoCDecision",
+            "Name": "Apply NoC Decision",
+            "Description": "Apply Notice of Change Request",
+            "CallBackURLAboutToStartEvent": "%s%s",
+            "RetriesTimeoutAboutToStartEvent": "",
+            "CallBackURLAboutToSubmitEvent": "",
+            "RetriesTimeoutURLAboutToSubmitEvent": "",
+            "CallBackURLSubmittedEvent": "",
+            "RetriesTimeoutURLSubmittedEvent": "",
+            "SecurityClassification": "Public"
+          }
+        ]
+        """;
 
     private static final String NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_DEFAULT_HOST = "http://localhost:4454";
     private static final String NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_HOST =
@@ -155,7 +166,7 @@ public class EnvironmentURLUtilsTest {
                 CcdEnvironment.PREVIEW);
 
         // check JSON has not been modified
-        assertEquals(nullJsonNode, modifiedJsonNode);
+        assertThat(modifiedJsonNode).isEqualTo(nullJsonNode);
     }
 
     @Test
@@ -169,13 +180,13 @@ public class EnvironmentURLUtilsTest {
                                                                            CcdEnvironment.PREVIEW);
 
         // check JSON has been modified
-        assertNotEquals(caseTypeNode, modifiedJsonNode);
+        assertThat(modifiedJsonNode).isNotEqualTo(caseTypeNode);
 
         // check placeholders are not still present
-        assertFalse(modifiedJsonNode.toString().contains(GET_CASE_CALLBACK_HOST));
+        assertThat(modifiedJsonNode.toString()).doesNotContain(GET_CASE_CALLBACK_HOST);
 
         // check URLs have been substituted with correct values
-        assertTrue(modifiedJsonNode.toString().contains(LOCALHOST_URL+ GET_CASE_CALLBACK_PATH));
+        assertThat(modifiedJsonNode.toString()).contains(LOCALHOST_URL + GET_CASE_CALLBACK_PATH);
     }
 
     @Test
@@ -189,13 +200,13 @@ public class EnvironmentURLUtilsTest {
                 CcdEnvironment.PREVIEW);
 
         // check JSON has been modified
-        assertNotEquals(caseEventToFieldsNode, modifiedJsonNode);
+        assertThat(modifiedJsonNode).isNotEqualTo(caseEventToFieldsNode);
 
         // check placeholders are not still present
-        assertFalse(modifiedJsonNode.toString().contains(CREATE_CASE_CALLBACK_MID_EVENT_HOST));
+        assertThat(modifiedJsonNode.toString()).doesNotContain(CREATE_CASE_CALLBACK_MID_EVENT_HOST);
 
         // check URLs have been substituted with correct values
-        assertTrue(modifiedJsonNode.toString().contains(LOCALHOST_URL+ CREATE_CASE_CALLBACK_MID_EVENT_PATH));
+        assertThat(modifiedJsonNode.toString()).contains(LOCALHOST_URL + CREATE_CASE_CALLBACK_MID_EVENT_PATH);
     }
 
     @Test
@@ -210,14 +221,14 @@ public class EnvironmentURLUtilsTest {
                 CcdEnvironment.PREVIEW);
 
         // check JSON has been modified
-        assertNotEquals(caseEventToFieldsNode, modifiedJsonNode);
+        assertThat(modifiedJsonNode).isNotEqualTo(caseEventToFieldsNode);
 
         // check placeholders are not still present
-        assertFalse(modifiedJsonNode.toString().contains(CREATE_CASE_CALLBACK_MID_EVENT_HOST));
+        assertThat(modifiedJsonNode.toString()).doesNotContain(CREATE_CASE_CALLBACK_MID_EVENT_HOST);
 
         // check URLs have been substituted with correct values
-        assertTrue(modifiedJsonNode.toString()
-                .contains(CREATE_CASE_CALLBACK_MID_EVENT_DEFAULT_HOST + CREATE_CASE_CALLBACK_MID_EVENT_PATH));
+        assertThat(modifiedJsonNode.toString())
+            .contains(CREATE_CASE_CALLBACK_MID_EVENT_DEFAULT_HOST + CREATE_CASE_CALLBACK_MID_EVENT_PATH);
     }
 
     @Test
@@ -228,19 +239,17 @@ public class EnvironmentURLUtilsTest {
                 CcdEnvironment.PREVIEW);
 
         // check JSON has been modified
-        assertNotEquals(caseEventJson, modifiedJsonNode);
+        assertThat(modifiedJsonNode).isNotEqualTo(caseEventJson);
 
         // check placeholders are not still present
-        assertFalse(modifiedJsonNode.toString().contains(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_HOST));
-        assertFalse(modifiedJsonNode.toString().contains(APPLY_NOC_DECISION_SUBMIT_EVENT_HOST));
+        assertThat(modifiedJsonNode.toString()).doesNotContain(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_HOST);
+        assertThat(modifiedJsonNode.toString()).doesNotContain(APPLY_NOC_DECISION_SUBMIT_EVENT_HOST);
 
         // check URLs have been substituted with correct values
-        assertTrue(modifiedJsonNode.toString()
-                .contains(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_DEFAULT_HOST +
-                          NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_PATH));
-        assertTrue(modifiedJsonNode.toString()
-                .contains(APPLY_NOC_DECISION_SUBMIT_EVENT_DEFAULT_HOST +
-                          APPLY_NOC_DECISION_SUBMIT_EVENT_PATH));
+        assertThat(modifiedJsonNode.toString())
+            .contains(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_DEFAULT_HOST + NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_PATH);
+        assertThat(modifiedJsonNode.toString())
+            .contains(APPLY_NOC_DECISION_SUBMIT_EVENT_DEFAULT_HOST + APPLY_NOC_DECISION_SUBMIT_EVENT_PATH);
     }
 
     @Test
@@ -251,17 +260,17 @@ public class EnvironmentURLUtilsTest {
                 CcdEnvironment.PREVIEW);
 
         // check JSON has been modified
-        assertNotEquals(caseEventJson, modifiedJsonNode);
+        assertThat(modifiedJsonNode).isNotEqualTo(caseEventJson);
 
         // check placeholders are not still present
-        assertFalse(modifiedJsonNode.toString().contains(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_HOST));
-        assertFalse(modifiedJsonNode.toString().contains(APPLY_NOC_DECISION_SUBMIT_EVENT_HOST));
+        assertThat(modifiedJsonNode.toString()).doesNotContain(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_HOST);
+        assertThat(modifiedJsonNode.toString()).doesNotContain(APPLY_NOC_DECISION_SUBMIT_EVENT_HOST);
 
         // check URLs have been substituted with correct values
-        assertTrue(modifiedJsonNode.toString().contains(LOCALHOST_URL + NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_PATH));
-        assertFalse(modifiedJsonNode.toString().contains(LOCALHOST_URL + APPLY_NOC_DECISION_SUBMIT_EVENT_PATH));
-        assertTrue(modifiedJsonNode.toString()
-                .contains(APPLY_NOC_DECISION_SUBMIT_EVENT_DEFAULT_HOST + APPLY_NOC_DECISION_SUBMIT_EVENT_PATH));
+        assertThat(modifiedJsonNode.toString()).contains(LOCALHOST_URL + NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_PATH);
+        assertThat(modifiedJsonNode.toString()).doesNotContain(LOCALHOST_URL + APPLY_NOC_DECISION_SUBMIT_EVENT_PATH);
+        assertThat(modifiedJsonNode.toString())
+            .contains(APPLY_NOC_DECISION_SUBMIT_EVENT_DEFAULT_HOST + APPLY_NOC_DECISION_SUBMIT_EVENT_PATH);
     }
 
     @Test
@@ -272,21 +281,19 @@ public class EnvironmentURLUtilsTest {
                 CcdEnvironment.PROD);
 
         // check JSON has been modified
-        assertNotEquals(caseEventJson, modifiedJsonNode);
+        assertThat(modifiedJsonNode).isNotEqualTo(caseEventJson);
 
         // check placeholders are not still present
-        assertFalse(modifiedJsonNode.toString().contains(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_HOST));
-        assertFalse(modifiedJsonNode.toString().contains(APPLY_NOC_DECISION_SUBMIT_EVENT_HOST));
+        assertThat(modifiedJsonNode.toString()).doesNotContain(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_HOST);
+        assertThat(modifiedJsonNode.toString()).doesNotContain(APPLY_NOC_DECISION_SUBMIT_EVENT_HOST);
 
         // check URLs have been substituted with correct values
-        assertTrue(modifiedJsonNode.toString()
-                .contains(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_DEFAULT_HOST +
-                          NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_PATH));
-        assertFalse(modifiedJsonNode.toString().contains(LOCALHOST_URL + NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_PATH));
-        assertTrue(modifiedJsonNode.toString()
-                .contains(
-                        "http://ccd-test-stubs-service-prod.service.core-compute-prod.internal"
-                        + APPLY_NOC_DECISION_SUBMIT_EVENT_PATH));
+        assertThat(modifiedJsonNode.toString())
+            .contains(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_DEFAULT_HOST + NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_PATH);
+        assertThat(modifiedJsonNode.toString())
+            .doesNotContain(LOCALHOST_URL + NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_PATH);
+        assertThat(modifiedJsonNode.toString())
+            .contains("http://ccd-test-stubs-service-prod.service.core-compute-prod.internal" + APPLY_NOC_DECISION_SUBMIT_EVENT_PATH);
     }
 
     @Test
@@ -297,26 +304,25 @@ public class EnvironmentURLUtilsTest {
                 CcdEnvironment.AAT);
 
         // check JSON has been modified
-        assertNotEquals(caseEventJson, modifiedJsonNode);
+        assertThat(modifiedJsonNode).isNotEqualTo(caseEventJson);
 
         // check placeholders are not still present
-        assertFalse(modifiedJsonNode.toString().contains(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_HOST));
-        assertFalse(modifiedJsonNode.toString().contains(APPLY_NOC_DECISION_SUBMIT_EVENT_HOST));
+        assertThat(modifiedJsonNode.toString()).doesNotContain(NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_HOST);
+        assertThat(modifiedJsonNode.toString()).doesNotContain(APPLY_NOC_DECISION_SUBMIT_EVENT_HOST);
 
         // check URLs have been substituted with correct values
-        assertTrue(modifiedJsonNode.toString().contains(LOCALHOST_URL + NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_PATH));
-        assertTrue(modifiedJsonNode.toString()
-                .contains("http://ccd-test-stubs-service-aat.service.core-compute-aat.internal"
-                        + APPLY_NOC_DECISION_SUBMIT_EVENT_PATH));
+        assertThat(modifiedJsonNode.toString()).contains(LOCALHOST_URL + NOC_REQUEST_AUTO_APPROVAL_SUBMIT_EVENT_PATH);
+        assertThat(modifiedJsonNode.toString())
+            .contains("http://ccd-test-stubs-service-aat.service.core-compute-aat.internal" + APPLY_NOC_DECISION_SUBMIT_EVENT_PATH);
     }
 
     @Test
     @SetEnvironmentVariable(key = MCA_API_BASE_URL, value = "httpsMalformed://" + LOCALHOST_URL)
     void urlNotConvertedOnPreviewEnvironmentTestUrlMalformed()  {
-        Exception exception = assertThrows(MalformedURLException.class,
-                () -> EnvironmentURLUtils.updateCallBackURLs(caseEventJson, CASE_EVENT, CcdEnvironment.PREVIEW));
-        assertNotNull(exception);
-        assertTrue(exception.getMessage().contains("unknown protocol"));
+        assertThatThrownBy(() -> EnvironmentURLUtils.updateCallBackURLs(caseEventJson, CASE_EVENT,
+            CcdEnvironment.PREVIEW))
+            .isInstanceOf(MalformedURLException.class)
+            .hasMessageContaining("unknown protocol");
     }
 
     @Test
@@ -328,12 +334,10 @@ public class EnvironmentURLUtilsTest {
                         APPLY_NOC_DECISION_SUBMIT_EVENT_HOST, APPLY_NOC_DECISION_SUBMIT_EVENT_PATH)
         );
 
-        Exception exception = assertThrows(InvalidTestDataException.class,
-                () -> EnvironmentURLUtils.updateCallBackURLs(caseEventJson, CASE_EVENT, CcdEnvironment.PREVIEW));
-
-        assertNotNull(exception);
-        assertEquals(exception.getMessage(),
-                invalidCallBackURLTemplate + " should be in the format ${ENVIRONMENT_VARIABLE:defaultValue}");
+        assertThatThrownBy(() -> EnvironmentURLUtils.updateCallBackURLs(caseEventJson, CASE_EVENT,
+            CcdEnvironment.PREVIEW))
+            .isInstanceOf(InvalidTestDataException.class)
+            .hasMessage(invalidCallBackURLTemplate + " should be in the format ${ENVIRONMENT_VARIABLE:defaultValue}");
     }
 
     @Test
@@ -345,11 +349,31 @@ public class EnvironmentURLUtilsTest {
                         APPLY_NOC_DECISION_SUBMIT_EVENT_HOST, APPLY_NOC_DECISION_SUBMIT_EVENT_PATH)
         );
 
-        Exception exception = assertThrows(InvalidTestDataException.class,
-                () -> EnvironmentURLUtils.updateCallBackURLs(caseEventJson, CASE_EVENT, CcdEnvironment.PREVIEW));
+        assertThatThrownBy(() -> EnvironmentURLUtils.updateCallBackURLs(caseEventJson, CASE_EVENT,
+            CcdEnvironment.PREVIEW))
+            .isInstanceOf(InvalidTestDataException.class)
+            .hasMessage(invalidCallBackURLTemplate + " should be in the format ${ENVIRONMENT_VARIABLE:defaultValue}");
+    }
 
-        assertNotNull(exception);
-        assertEquals(exception.getMessage(),
-                invalidCallBackURLTemplate + " should be in the format ${ENVIRONMENT_VARIABLE:defaultValue}");
+    @Test
+    @SetEnvironmentVariable(key = "CCD_TEST_CALLBACK_BASE_URL", value = "http://invalid host")
+    void shouldRejectInvalidUriAsMalformedUrl() throws Exception {
+        JsonNode input = objectMapper.readTree(
+            "[{\"CallbackGetCaseUrl\":\"${CCD_TEST_CALLBACK_BASE_URL:http://localhost}/callback\"}]");
+
+        assertThatThrownBy(() -> EnvironmentURLUtils.updateCallBackURLs(input, "CaseType", CcdEnvironment.LOCAL))
+            .isInstanceOf(MalformedURLException.class)
+            .hasMessageContaining("CCD_TEST_CALLBACK_BASE_URL");
+    }
+
+    @Test
+    @SetEnvironmentVariable(key = "CCD_TEST_CALLBACK_BASE_URL", value = "relative/callback")
+    void shouldRejectRelativeUriAsMalformedUrl() throws Exception {
+        JsonNode input = objectMapper.readTree(
+            "[{\"CallbackGetCaseUrl\":\"${CCD_TEST_CALLBACK_BASE_URL:http://localhost}/callback\"}]");
+
+        assertThatThrownBy(() -> EnvironmentURLUtils.updateCallBackURLs(input, "CaseType", CcdEnvironment.LOCAL))
+            .isInstanceOf(MalformedURLException.class)
+            .hasMessageContaining("CCD_TEST_CALLBACK_BASE_URL");
     }
 }

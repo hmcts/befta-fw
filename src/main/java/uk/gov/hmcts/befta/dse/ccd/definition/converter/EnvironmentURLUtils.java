@@ -3,9 +3,11 @@ package uk.gov.hmcts.befta.dse.ccd.definition.converter;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 
 import java.net.MalformedURLException;
-import java.net.URL;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -28,7 +30,8 @@ public class EnvironmentURLUtils {
             CcdEnvironment forEnvironment)
             throws JsonProcessingException, MalformedURLException, InvalidTestDataException {
         if (SHEETS_FOR_URL_SUBSTITUTIONS.contains(jsonFileName)) {
-            return new ObjectMapper().readTree(parseCallbackHostValues(rootSheetArray.toString(), forEnvironment));
+            return new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                .readTree(parseCallbackHostValues(rootSheetArray.toString(), forEnvironment));
         } else {
             return rootSheetArray;
         }
@@ -73,7 +76,17 @@ public class EnvironmentURLUtils {
     private static String getURLStringFromEnvironmentValue(String environmentVariableName)
             throws MalformedURLException {
         String environmentValue = System.getenv(environmentVariableName);
-        return environmentValue != null ? new URL(environmentValue).toString() : null;
+        if (environmentValue == null) {
+            return null;
+        }
+        try {
+            return new URI(environmentValue).toURL().toString();
+        } catch (URISyntaxException | IllegalArgumentException exception) {
+            MalformedURLException malformed = new MalformedURLException(
+                "Invalid URL in environment variable " + environmentVariableName);
+            malformed.initCause(exception);
+            throw malformed;
+        }
     }
 
     private static BaseUrlPlaceholder parseDefaultHostValue(Matcher matcher) throws InvalidTestDataException {
