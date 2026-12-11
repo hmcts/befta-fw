@@ -161,7 +161,7 @@ dependencies {
     implementation "com.github.rholder:guava-retrying:2.0.0"
     implementation "com.github.hmcts:service-auth-provider-java-client:6.1.2"
     implementation "com.google.guava:guava:33.8.0-jre"
-    implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.18.1"
+    implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.20.0"
     implementation "io.cucumber:cucumber-java:${cucumberVersion}"
     implementation "io.cucumber:cucumber-junit:${cucumberVersion}"
     implementation "io.github.openfeign:feign-jackson3:13.18"
@@ -182,7 +182,7 @@ dependencies {
     compileOnly "org.projectlombok:lombok:${lombokVersion}"
     annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
-    testImplementation "org.mockito:mockito-core:5.24.0"
+    testImplementation "org.mockito:mockito-core:5.25.0"
     testImplementation "org.mockito:mockito-inline:5.2.0"
     testImplementation "org.junit-pioneer:junit-pioneer:2.3.0"
     testImplementation "org.junit.jupiter:junit-jupiter-api:${junitJupiterVersion}"
