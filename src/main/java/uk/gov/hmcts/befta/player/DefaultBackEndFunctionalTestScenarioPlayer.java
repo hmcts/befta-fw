@@ -1,6 +1,6 @@
 package uk.gov.hmcts.befta.player;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.github.rholder.retry.Attempt;
 import com.github.rholder.retry.RetryException;
 import com.github.rholder.retry.RetryListener;
@@ -84,6 +84,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     static final String BEFTA_RETRY_TRANSPORT_FAILURE_DELAY = "BEFTA_RETRY_TRANSPORT_FAILURE_DELAY";
     private static final int DEFAULT_TRANSPORT_FAILURE_MAX_ATTEMPTS = 3;
     private static final long DEFAULT_TRANSPORT_FAILURE_DELAY_MILLIS = 1000L;
+    private static final String OPTIONAL_PUNCTUATION = "(.)(,)";
 
     private Logger logger = LoggerFactory.getLogger(DefaultBackEndFunctionalTestScenarioPlayer.class);
 
@@ -116,7 +117,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @Given("an appropriate test context as detailed in the test data source")
+    @Given("an appropriate test context as detailed in the test data source" + OPTIONAL_PUNCTUATION)
     public void initializeAppropriateTestContextAsDetailedInTheTestDataSource() {
         scenarioContext.initializeTestDataFor(scenario);
         String logPrefix = scenarioContext.getCurrentScenarioTag() + ": Test data ";
@@ -128,13 +129,13 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @Given("a case that has just been created as in [{}]")
+    @Given("a case that has just been created as in [{}]" + OPTIONAL_PUNCTUATION)
     public void createCaseWithTheDataProvidedInATestDataObject(String caseCreationDataId) throws IOException {
         createCase("to create a full case", caseCreationDataId);
     }
 
     @Override
-    @Given("a case [{}] created as in [{}]")
+    @Given("a case [{}] created as in [{}]" + OPTIONAL_PUNCTUATION)
     public void createCaseWithTheDataProvidedInATestDataObject(String specAboutCase, String caseCreationDataId)
             throws IOException {
         createCase(specAboutCase, caseCreationDataId);
@@ -153,8 +154,8 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @Given("a user [{}]")
-    @Given("a user with [{}]")
+    @Given("a user [{}]" + OPTIONAL_PUNCTUATION)
+    @Given("a user with [{}]" + OPTIONAL_PUNCTUATION)
     public void verifyThatThereIsAUserInTheContextWithAParticularSpecification(String specificationAboutAUser) {
         verifyThatThereIsAUserInTheContextWithAParticularSpecification(this.scenarioContext, specificationAboutAUser);
     }
@@ -179,8 +180,8 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @Given("[{}] in the context of the scenario")
-    @Given("[{}] in the context")
+    @Given("[{}] in the context of the scenario" + OPTIONAL_PUNCTUATION)
+    @Given("[{}] in the context" + OPTIONAL_PUNCTUATION)
     public void verifyThatASpecificationAboutScenarioContextIsConfirmed(String specificationAboutScenarioContext) {
         if (specificationAboutScenarioContext.toLowerCase().startsWith("a user ")) {
             verifyThatThereIsAUserInTheContextWithAParticularSpecification(specificationAboutScenarioContext);
@@ -193,7 +194,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @When("a request is prepared with appropriate values")
+    @When("a request is prepared with appropriate values" + OPTIONAL_PUNCTUATION)
     public void prepareARequestWithAppropriateValues() throws IOException {
         runPrerequisitesSpecifiedInTheContext(this.scenarioContext);
         prepareARequestWithAppropriateValues(this.scenarioContext);
@@ -353,7 +354,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @When("the request [{}]")
+    @When("the request [{}]" + OPTIONAL_PUNCTUATION)
     public void verifyTheRequestInTheContextWithAParticularSpecification(String requestSpecification) {
         verifyTheRequestInTheContextWithAParticularSpecification(this.scenarioContext, requestSpecification);
     }
@@ -366,13 +367,13 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @When("it is submitted to call the [{}] operation of [{}]")
+    @When("it is submitted to call the [{}] operation of [{}]" + OPTIONAL_PUNCTUATION)
     public void submitTheRequestToCallAnOperationOfAProduct(String operation, String productName) throws IOException {
         submitTheRequestToCallAnOperationOfAProduct(this.scenarioContext, operation, productName);
     }
 
     @Override
-    @When("it is submitted to call the [{}] operation of [{}] with a delay of [{}] seconds [{}] the call")
+    @When("it is submitted to call the [{}] operation of [{}] with a delay of [{}] seconds [{}] the call" + OPTIONAL_PUNCTUATION)
     public void submitTheRequestToCallAnOperationOfAProductWithDelay(String operation, String productName, int delay,
                                                                      String delayPosition) throws IOException, InterruptedException {
         long delayInMillisecond = delay * 1000L;
@@ -659,7 +660,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @Then("a positive response is received")
+    @Then("a positive response is received" + OPTIONAL_PUNCTUATION)
     public void verifyThatAPositiveResponseWasReceived() {
         int responseCode = scenarioContext.getTheResponse().getResponseCode();
         scenario.log("Response code: " + responseCode);
@@ -668,7 +669,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @Then("a negative response is received")
+    @Then("a negative response is received" + OPTIONAL_PUNCTUATION)
     public void verifyThatANegativeResponseWasReceived() {
         int responseCode = scenarioContext.getTheResponse().getResponseCode();
         scenario.log("Response code: " + responseCode);
@@ -678,8 +679,8 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @Then("the response has all the details as expected")
-    @Then("the response has all other details as expected")
+    @Then("the response has all the details as expected" + OPTIONAL_PUNCTUATION)
+    @Then("the response has all other details as expected" + OPTIONAL_PUNCTUATION)
     public void verifyThatTheResponseHasAllTheDetailsAsExpected() throws IOException {
         verifyThatTheResponseHasAllTheDetailsAsExpected(this.scenarioContext);
     }
@@ -745,7 +746,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @Then("the response [{}]")
+    @Then("the response [{}]" + OPTIONAL_PUNCTUATION)
     public void verifyTheResponseInTheContextWithAParticularSpecification(String responseSpecification) {
         boolean responseSpecificationConfirmed = scenarioContext.getTestData().meetsSpec(responseSpecification);
         if (!responseSpecificationConfirmed) {
@@ -754,10 +755,10 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @Given("a successful call [{}] as in [{}]")
-    @Given("another successful call [{}] as in [{}]")
-    @Then("a call [{}] will get the expected response as in [{}]")
-    @Then("another call [{}] will get the expected response as in [{}]")
+    @Given("a successful call [{}] as in [{}]" + OPTIONAL_PUNCTUATION)
+    @Given("another successful call [{}] as in [{}]" + OPTIONAL_PUNCTUATION)
+    @Then("a call [{}] will get the expected response as in [{}]" + OPTIONAL_PUNCTUATION)
+    @Then("another call [{}] will get the expected response as in [{}]" + OPTIONAL_PUNCTUATION)
     public void performAndVerifyTheExpectedResponseForAnApiCall(String testDataSpec, String testDataId)
             throws IOException {
         performAndVerifyTheExpectedResponseForAnApiCall(this.scenarioContext, testDataSpec, testDataId, null);
@@ -866,8 +867,8 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @Override
-    @When("a wait time of [{}] seconds [{}]")
-    @When("a wait time is allowed for [{}] seconds [{}]")
+    @When("a wait time of [{}] seconds [{}]" + OPTIONAL_PUNCTUATION)
+    @When("a wait time is allowed for [{}] seconds [{}]" + OPTIONAL_PUNCTUATION)
     public void suspendExecutionOnPurposeForAGivenNumberOfSeconds(String waitTime, String specAboutWaitTime)
             throws InterruptedException {
         try {
