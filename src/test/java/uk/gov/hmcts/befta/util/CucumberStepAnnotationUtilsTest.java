@@ -1,6 +1,6 @@
 package uk.gov.hmcts.befta.util;
 
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.lang.annotation.Annotation;
@@ -48,11 +48,11 @@ public class CucumberStepAnnotationUtilsTest {
 
         // ASSERT
         Map<String, Map<String, List<String>>> annotationInfo = readAnnotations(SingleGiven.class);
-        Assert.assertTrue(annotationInfo.containsKey("singleGivenAnnotation"));
+        Assertions.assertTrue(annotationInfo.containsKey("singleGivenAnnotation"));
 
         Map<String, List<String>> methodAnnotationInfo = annotationInfo.get("singleGivenAnnotation");
-        Assert.assertTrue(methodAnnotationInfo.containsKey(GIVEN));
-        Assert.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(GIVEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(GIVEN));
+        Assertions.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(GIVEN));
 
         // 100% test coverage: create class and call function
         (new SingleGiven()).singleGivenAnnotation();
@@ -75,11 +75,11 @@ public class CucumberStepAnnotationUtilsTest {
 
         // ASSERT
         Map<String, Map<String, List<String>>> annotationInfo = readAnnotations(SingleThen.class);
-        Assert.assertTrue(annotationInfo.containsKey("singleThenAnnotation"));
+        Assertions.assertTrue(annotationInfo.containsKey("singleThenAnnotation"));
 
         Map<String, List<String>> methodAnnotationInfo = annotationInfo.get("singleThenAnnotation");
-        Assert.assertTrue(methodAnnotationInfo.containsKey(THEN));
-        Assert.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(THEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(THEN));
+        Assertions.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(THEN));
 
         // 100% test coverage: create class and call function
         (new SingleThen()).singleThenAnnotation();
@@ -102,11 +102,11 @@ public class CucumberStepAnnotationUtilsTest {
 
         // ASSERT
         Map<String, Map<String, List<String>>> annotationInfo = readAnnotations(SingleWhen.class);
-        Assert.assertTrue(annotationInfo.containsKey("singleWhenAnnotation"));
+        Assertions.assertTrue(annotationInfo.containsKey("singleWhenAnnotation"));
 
         Map<String, List<String>> methodAnnotationInfo = annotationInfo.get("singleWhenAnnotation");
-        Assert.assertTrue(methodAnnotationInfo.containsKey(WHEN));
-        Assert.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(WHEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(WHEN));
+        Assertions.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(WHEN));
 
         // 100% test coverage: create class and call function
         (new SingleWhen()).singleWhenAnnotation();
@@ -143,29 +143,29 @@ public class CucumberStepAnnotationUtilsTest {
 
         // ASSERT
         Map<String, Map<String, List<String>>> annotationInfo = readAnnotations(SingleMixed.class);
-        Assert.assertTrue(annotationInfo.containsKey("singleGivenWhenAnnotation"));
-        Assert.assertTrue(annotationInfo.containsKey("singleWhenThenAnnotation"));
-        Assert.assertTrue(annotationInfo.containsKey("singleAllAnnotation"));
+        Assertions.assertTrue(annotationInfo.containsKey("singleGivenWhenAnnotation"));
+        Assertions.assertTrue(annotationInfo.containsKey("singleWhenThenAnnotation"));
+        Assertions.assertTrue(annotationInfo.containsKey("singleAllAnnotation"));
 
         Map<String, List<String>> methodAnnotationInfo = annotationInfo.get("singleGivenWhenAnnotation");
-        Assert.assertTrue(methodAnnotationInfo.containsKey(GIVEN));
-        Assert.assertTrue(methodAnnotationInfo.containsKey(WHEN));
-        Assert.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(GIVEN));
-        Assert.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(WHEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(GIVEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(WHEN));
+        Assertions.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(GIVEN));
+        Assertions.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(WHEN));
 
         methodAnnotationInfo = annotationInfo.get("singleWhenThenAnnotation");
-        Assert.assertTrue(methodAnnotationInfo.containsKey(WHEN));
-        Assert.assertTrue(methodAnnotationInfo.containsKey(THEN));
-        Assert.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(WHEN));
-        Assert.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(THEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(WHEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(THEN));
+        Assertions.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(WHEN));
+        Assertions.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(THEN));
 
         methodAnnotationInfo = annotationInfo.get("singleAllAnnotation");
-        Assert.assertTrue(methodAnnotationInfo.containsKey(GIVEN));
-        Assert.assertTrue(methodAnnotationInfo.containsKey(WHEN));
-        Assert.assertTrue(methodAnnotationInfo.containsKey(THEN));
-        Assert.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(GIVEN));
-        Assert.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(WHEN));
-        Assert.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(THEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(GIVEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(WHEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(THEN));
+        Assertions.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(GIVEN));
+        Assertions.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(WHEN));
+        Assertions.assertEquals(Collections.singletonList(SINGLE_TEST_ANNOTATION_RESULT), methodAnnotationInfo.get(THEN));
 
         // 100% test coverage: create class and call function
         (new SingleMixed()).singleGivenWhenAnnotation().singleWhenThenAnnotation().singleAllAnnotation();
@@ -189,11 +189,11 @@ public class CucumberStepAnnotationUtilsTest {
 
         // ASSERT
         Map<String, Map<String, List<String>>> annotationInfo = readAnnotations(MultipleThen.class);
-        Assert.assertTrue(annotationInfo.containsKey("multipleGivenAnnotation"));
+        Assertions.assertTrue(annotationInfo.containsKey("multipleGivenAnnotation"));
 
         Map<String, List<String>> methodAnnotationInfo = annotationInfo.get("multipleGivenAnnotation");
-        Assert.assertTrue(methodAnnotationInfo.containsKey(GIVEN));
-        Assert.assertEquals(Arrays.asList(MULTIPLE_TEST_ANNOTATION_1_RESULT, MULTIPLE_TEST_ANNOTATION_2_RESULT), methodAnnotationInfo.get(GIVEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(GIVEN));
+        Assertions.assertEquals(Arrays.asList(MULTIPLE_TEST_ANNOTATION_1_RESULT, MULTIPLE_TEST_ANNOTATION_2_RESULT), methodAnnotationInfo.get(GIVEN));
 
         // 100% test coverage: create class and call function
         (new MultipleThen()).multipleGivenAnnotation();
@@ -217,11 +217,11 @@ public class CucumberStepAnnotationUtilsTest {
 
         // ASSERT
         Map<String, Map<String, List<String>>> annotationInfo = readAnnotations(MultipleThen.class);
-        Assert.assertTrue(annotationInfo.containsKey("multipleThenAnnotation"));
+        Assertions.assertTrue(annotationInfo.containsKey("multipleThenAnnotation"));
 
         Map<String, List<String>> methodAnnotationInfo = annotationInfo.get("multipleThenAnnotation");
-        Assert.assertTrue(methodAnnotationInfo.containsKey(THEN));
-        Assert.assertEquals(Arrays.asList(MULTIPLE_TEST_ANNOTATION_1_RESULT, MULTIPLE_TEST_ANNOTATION_2_RESULT), methodAnnotationInfo.get(THEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(THEN));
+        Assertions.assertEquals(Arrays.asList(MULTIPLE_TEST_ANNOTATION_1_RESULT, MULTIPLE_TEST_ANNOTATION_2_RESULT), methodAnnotationInfo.get(THEN));
 
         // 100% test coverage: create class and call function
         (new MultipleThen()).multipleThenAnnotation();
@@ -245,11 +245,11 @@ public class CucumberStepAnnotationUtilsTest {
 
         // ASSERT
         Map<String, Map<String, List<String>>> annotationInfo = readAnnotations(MultipleThen.class);
-        Assert.assertTrue(annotationInfo.containsKey("multipleWhenAnnotation"));
+        Assertions.assertTrue(annotationInfo.containsKey("multipleWhenAnnotation"));
 
         Map<String, List<String>> methodAnnotationInfo = annotationInfo.get("multipleWhenAnnotation");
-        Assert.assertTrue(methodAnnotationInfo.containsKey(WHEN));
-        Assert.assertEquals(Arrays.asList(MULTIPLE_TEST_ANNOTATION_1_RESULT, MULTIPLE_TEST_ANNOTATION_2_RESULT), methodAnnotationInfo.get(WHEN));
+        Assertions.assertTrue(methodAnnotationInfo.containsKey(WHEN));
+        Assertions.assertEquals(Arrays.asList(MULTIPLE_TEST_ANNOTATION_1_RESULT, MULTIPLE_TEST_ANNOTATION_2_RESULT), methodAnnotationInfo.get(WHEN));
 
         // 100% test coverage: create class and call function
         (new MultipleThen()).multipleWhenAnnotation();
@@ -277,14 +277,14 @@ public class CucumberStepAnnotationUtilsTest {
 
         // ASSERT
         Map<String, Map<String, List<String>>> annotationInfo = readAnnotations(NoStepAnnotations.class);
-        Assert.assertTrue(annotationInfo.containsKey("notAStepAnnotation"));
-        Assert.assertTrue(annotationInfo.containsKey("noAnnotations"));
+        Assertions.assertTrue(annotationInfo.containsKey("notAStepAnnotation"));
+        Assertions.assertTrue(annotationInfo.containsKey("noAnnotations"));
 
         Map<String, List<String>> methodAnnotationInfo = annotationInfo.get("notAStepAnnotation");
-        Assert.assertTrue(methodAnnotationInfo.isEmpty());
+        Assertions.assertTrue(methodAnnotationInfo.isEmpty());
 
         methodAnnotationInfo = annotationInfo.get("noAnnotations");
-        Assert.assertTrue(methodAnnotationInfo.isEmpty());
+        Assertions.assertTrue(methodAnnotationInfo.isEmpty());
 
         // 100% test coverage: create class and call function
         (new NoStepAnnotations()).notAStepAnnotation().noAnnotations();
@@ -303,33 +303,33 @@ public class CucumberStepAnnotationUtilsTest {
 
             for (Annotation a : annotations) {
                 if (a instanceof Given) {
-                    Assert.assertEquals(Given.class, a.annotationType());
+                    Assertions.assertEquals(Given.class, a.annotationType());
                     givenList.add(((Given)a).value());
 
                 } else if (a instanceof Given.Givens) {
-                    Assert.assertEquals(Given.Givens.class, a.annotationType());
+                    Assertions.assertEquals(Given.Givens.class, a.annotationType());
                     Given[] givens = ((Given.Givens)a).value();
                     for (Given g : givens) {
                         givenList.add((g).value());
                     }
 
                 } else if (a instanceof Then) {
-                    Assert.assertEquals(Then.class, a.annotationType());
+                    Assertions.assertEquals(Then.class, a.annotationType());
                     thenList.add(((Then)a).value());
 
                 } else if (a instanceof Then.Thens) {
-                    Assert.assertEquals(Then.Thens.class, a.annotationType());
+                    Assertions.assertEquals(Then.Thens.class, a.annotationType());
                     Then[] thens = ((Then.Thens)a).value();
                     for (Then t : thens) {
                         thenList.add((t).value());
                     }
 
                 } else if (a instanceof When) {
-                    Assert.assertEquals(When.class, a.annotationType());
+                    Assertions.assertEquals(When.class, a.annotationType());
                     whenList.add(((When)a).value());
 
                 } else if (a instanceof When.Whens) {
-                    Assert.assertEquals(When.Whens.class, a.annotationType());
+                    Assertions.assertEquals(When.Whens.class, a.annotationType());
                     When[] whens = ((When.Whens)a).value();
                     for (When g : whens) {
                         whenList.add((g).value());

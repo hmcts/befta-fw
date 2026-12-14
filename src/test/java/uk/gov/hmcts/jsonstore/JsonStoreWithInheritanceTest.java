@@ -5,7 +5,7 @@ import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -46,11 +46,11 @@ public class JsonStoreWithInheritanceTest {
                 (Map<String, Object>) base.getRequest().getBody().get("data"),
                 (Map<String, Object>) extension.getExpectedResponse().getBody().get("data"));
 
-        Assert.assertArrayEquals(new Object[]{"an active profile in CCD"}, base.getSpecs().toArray());
-        Assert.assertArrayEquals(new Object[]{"an active profile in CCD", "has the 200 return code"},
+        Assertions.assertArrayEquals(new Object[]{"an active profile in CCD"}, base.getSpecs().toArray());
+        Assertions.assertArrayEquals(new Object[]{"an active profile in CCD", "has the 200 return code"},
                                  extension.getSpecs().toArray());
 
-        Assert.assertTrue(result.isVerified());
+        Assertions.assertTrue(result.isVerified());
     }
 
     @Test
@@ -62,6 +62,6 @@ public class JsonStoreWithInheritanceTest {
                 (Map<String, Object>) extension.getRequest().getBody().get("data"),
                 (Map<String, Object>) extension.getExpectedResponse().getBody().get("data"));
 
-        Assert.assertTrue(result.isVerified());
+        Assertions.assertTrue(result.isVerified());
     }
 }

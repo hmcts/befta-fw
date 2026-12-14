@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import org.junit.jupiter.api.Test;
+import org.junit.platform.suite.api.AfterSuite;
+import org.junit.platform.suite.api.BeforeSuite;
 import org.junitpioneer.jupiter.SetEnvironmentVariable;
 
 /**
@@ -26,6 +28,12 @@ class DefaultBeftaRunnerTest {
     public static final String BEFTA_S2S_CLIENT_SECRET_VALUE = "BEFTA_S2S_CLIENT_SECRET_VALUE";
     public static final String TEST_DATA_LOAD_SKIP_PERIOD_KEY = "TEST_DATA_LOAD_SKIP_PERIOD";
     public static final String TEST_DATA_LOAD_SKIP_PERIOD_VALUE = "0";
+
+    @Test
+    void suiteLifecycleIsAttachedToTheRunner() throws NoSuchMethodException {
+        assertNotNull(DefaultBeftaRunner.class.getMethod("setUp").getAnnotation(BeforeSuite.class));
+        assertNotNull(DefaultBeftaRunner.class.getMethod("tearDown").getAnnotation(AfterSuite.class));
+    }
 
     /**
      * Test method for {@link uk.gov.hmcts.befta.DefaultBeftaRunner#setUp()}.

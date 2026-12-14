@@ -1,7 +1,7 @@
 package uk.gov.hmcts.befta.util;
 
 import org.apache.logging.log4j.util.Strings;
-import org.junit.AssumptionViolatedException;
+import org.opentest4j.TestAbortedException;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -90,7 +90,7 @@ public class BeftaUtils {
 
     public static void skipScenario(Scenario scenario, String reason) {
         defaultLog(scenario, reason);
-        throw new AssumptionViolatedException(reason);
+        throw new TestAbortedException(reason);
     }
 
     public static String getScenarioTag(Scenario scenario) {

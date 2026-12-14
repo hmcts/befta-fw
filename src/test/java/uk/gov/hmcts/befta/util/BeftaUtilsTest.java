@@ -3,7 +3,7 @@
  */
 package uk.gov.hmcts.befta.util;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.File;

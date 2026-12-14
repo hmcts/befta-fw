@@ -3,7 +3,7 @@
  */
 package uk.gov.hmcts.befta.factory;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.hamcrest.MatcherAssert;
 import org.hamcrest.core.IsInstanceOf;
