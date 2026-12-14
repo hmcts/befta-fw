@@ -27,6 +27,7 @@ Naming rule:
 | --- | --- | --- |
 | Released version | `<major>.<minor>.<patch>` | `9.2.2` |
 | PR or pre-release version | `<major>.<minor>.<patch>_BEFTA-<ticket>` | `9.2.2_BEFTA-1234` |
+| PR Snapshot | `<major>.<minor>.<patch>_BEFTA-<ticket>-SNAPSHOT#` | `9.2.2_BEFTA-1234-SNAPSHOT1` |
 | Release candidate version | `<major>.<minor>.<patch>-<suffix>` | `9.2.2-rc1` |
 
 Examples of valid values:
@@ -36,9 +37,9 @@ Examples of valid values:
 | `9.2.2` | `feature/my-branch` |
 | `9.2.2_BEFTA-1234` | `BEFTA-1234` |
 | `9.2.2-rc1` | `release 9.2.2` |
-|  | `9.2.2_hotfix` |
-|  | `9.2.2-feature1` |
-|  | `9.2.2_BEFTA1234` |
+| `9.2.2_CCD-1234` | `9.2.2_hotfix` |
+| `9.2.2_CME-1234` | `9.2.2-feature1` |
+| `9.2.2_CCD-1234-SNAPSHOT1` | `9.2.2_BEFTA1234` |
 
 If the value is invalid, the workflow fails early with an error before publishing anything.
 If the artifact version already exists in Azure Artifacts, the workflow also fails before publishing.
@@ -121,7 +122,7 @@ It provides the following functionalities and conveniences:
 ### 3.2) Software Requirements
 * Java SE Development Kit 21 (JDK 21)
 * Your Favourite IDE
-* Gradle 8.10+ (included as wrapper)
+* Gradle 9.9.1+ (included as wrapper)
 
 
 ### 3.3) Setting Up Environment
