@@ -93,6 +93,28 @@ class JacksonCompatibilityTest {
     }
 
     @Test
+    void preservesDeclaredRequestPropertyOrder() throws IOException {
+        RequestData request = new RequestData();
+
+        assertEquals(
+                "{\"headers\":null,\"pathVariables\":null,\"queryParams\":null,\"body\":null,\"multipart\":false}",
+                JsonUtils.getJsonFromObject(request));
+
+        request.setHeaders(Map.of("Content-Type", "application/json"));
+        request.setPathVariables(Map.of("caseId", "42"));
+        request.setQueryParams(Map.of("page", "1"));
+        request.setBody(Map.of("name", "test"));
+
+        assertEquals(
+                "{\"headers\":{\"Content-Type\":\"application/json\"},"
+                        + "\"pathVariables\":{\"caseId\":\"42\"},"
+                        + "\"queryParams\":{\"page\":\"1\"},"
+                        + "\"body\":{\"name\":\"test\"},"
+                        + "\"multipart\":false}",
+                JsonUtils.getJsonFromObject(request));
+    }
+
+    @Test
     void preservesInheritedTestDataAndRequestBodyFormats() throws Exception {
         JsonStoreWithInheritance store = new JsonStoreWithInheritance() {
             @Override
