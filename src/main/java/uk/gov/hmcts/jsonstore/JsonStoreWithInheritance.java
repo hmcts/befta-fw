@@ -121,7 +121,7 @@ public abstract class JsonStoreWithInheritance {
             return;
         JsonNode parentIdField = object.get(inheritanceFieldName);
         if (parentIdField != null) {
-            String parentId = parentIdField.asText();
+            String parentId = parentIdField.asString();
             JsonNode parentNode = nodeLibrary.get(parentId);
             throwExceptionIfParentNotFound(object, parentNode, parentId);
             inheritAndOverlayValuesFor(parentNode);
@@ -151,7 +151,7 @@ public abstract class JsonStoreWithInheritance {
                 ((ArrayNode) thisField).forEach(element -> {
                     inheritAndOverlayValuesFor(element);
                 });
-                if (thisField.size() > 0 && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(thisField.get(0).asText())) {
+                if (thisField.size() > 0 && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(thisField.get(0).asString())) {
                     ((ArrayNode) parentFieldCopy).removeAll();
                     for (int e = 0; e < thisField.size(); e++) {
                         ((ArrayNode) parentFieldCopy).add(thisField.get(e));
@@ -184,7 +184,7 @@ public abstract class JsonStoreWithInheritance {
         if (parentNode == null) {
             String idPart = "an object without a " + idFieldName + " value specified";
             if (object.has(idFieldName)) {
-                idPart = object.get(idFieldName).asText();
+                idPart = object.get(idFieldName).asString();
             }
             throw new ParentNotFoundException("Parent object with key " + parentId + " not found for " + idPart + ".");
         }
@@ -192,7 +192,7 @@ public abstract class JsonStoreWithInheritance {
 
     private void overlayFieldWith(JsonNode overlaidField, JsonNode overlayingField) {
         if (overlayingField.isArray()) {
-            if (overlayingField.size() > 0 && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(overlayingField.get(0).asText())) {
+            if (overlayingField.size() > 0 && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(overlayingField.get(0).asString())) {
                 ((ArrayNode) overlaidField).removeAll();
                 for (int e = 1; e < overlayingField.size(); e++) {
                     ((ArrayNode) overlaidField).add(overlayingField.get(e));
@@ -225,7 +225,7 @@ public abstract class JsonStoreWithInheritance {
         String keyFromIdField;
         if (shouldPlaceInLibrary(object)) {
             if (object.has(idFieldName)) {
-                keyFromIdField = object.get(idFieldName).asText();
+                keyFromIdField = object.get(idFieldName).asString();
             } else {
                 keyFromIdField = UUID.randomUUID().toString();
             }

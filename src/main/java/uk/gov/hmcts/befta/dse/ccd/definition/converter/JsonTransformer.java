@@ -112,17 +112,14 @@ public class JsonTransformer {
 
     public String createWorkbook(String outputPath){
         FileUtils.createDirectoryHierarchy(outputPath);
-        final XSSFWorkbook workbook = new XSSFWorkbook();
-        getDefFileMap().forEach((key, value) -> sheetWriter.addSheetToXlxs(workbook,key,value));
-
-        String path = outputPath + File.separator + jurisdiction + ".xlsx";;
-        try {
-            FileOutputStream outputStream = new FileOutputStream(path);
+        String path = outputPath + File.separator + jurisdiction + ".xlsx";
+        try (XSSFWorkbook workbook = new XSSFWorkbook();
+             FileOutputStream outputStream = new FileOutputStream(path)) {
+            getDefFileMap().forEach((key, value) -> sheetWriter.addSheetToXlxs(workbook,key,value));
             workbook.write(outputStream);
             BeftaUtils.defaultLog("Generated [" + path + "] for target environment " + forEnvironment);
-            workbook.close();
         } catch (IOException e) {
-            e.printStackTrace();
+            throw new DefinitionTransformerException("Unable to write Excel file: " + path, e);
         }
         return path;
     }

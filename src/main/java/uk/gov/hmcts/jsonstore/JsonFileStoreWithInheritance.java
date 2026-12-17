@@ -39,7 +39,7 @@ public class JsonFileStoreWithInheritance extends JsonStoreWithInheritance {
                 substore = buildObjectStoreInAFile(subfile);
 
             if (substore != null) {
-                String guid = substore.get(GUID).asText();
+                String guid = substore.get(GUID).asString();
                 validateGUID(guid);
                 if (substore.isArray()) {
                     for (int i = 0; i < substore.size(); i++)

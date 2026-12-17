@@ -85,7 +85,7 @@ public class SheetWriter {
             // todo if we change the read operations to read blank cells as null we will
             // need to handle the corresponding write filtering here
             case STRING:
-                String value = jsonCellObject.asText();
+                String value = jsonCellObject.asString();
                 if ((column.equals("LiveFrom") || column.equals("LiveTo")) && value.length() > 0) {
                     try {
                         Date dt = new SimpleDateFormat("dd/MM/yy").parse(value);
@@ -95,7 +95,7 @@ public class SheetWriter {
                         throw new RuntimeException(e);
                     }
                 } else if (value.length() > 0) {
-                    cell.setCellValue(jsonCellObject.asText());
+                    cell.setCellValue(jsonCellObject.asString());
                 }
                 break;
             case NUMBER:

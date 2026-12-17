@@ -65,7 +65,7 @@ public class SheetReader {
         boolean empty = true;
         while (it.hasNext()) {
             String key = it.next();
-            if (!objectNodeForRow.get(key).asText().isEmpty()) {
+            if (!objectNodeForRow.get(key).asString().isEmpty()) {
                 empty = false;
                 break;
             }

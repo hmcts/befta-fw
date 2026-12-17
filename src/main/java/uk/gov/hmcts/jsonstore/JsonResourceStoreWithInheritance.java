@@ -34,7 +34,7 @@ public class JsonResourceStoreWithInheritance extends JsonStoreWithInheritance {
             if (resource.toLowerCase().endsWith(".json"))
                 substore = buildObjectStoreInAResource(resource);
             if (substore != null && !substore.equals(MissingNode.getInstance())) {
-                String guid = substore.get(GUID).asText();
+                String guid = substore.get(GUID).asString();
                 validateGUID(guid);
                 if (substore.isArray()) {
                     for (int i = 0; i < substore.size(); i++)
