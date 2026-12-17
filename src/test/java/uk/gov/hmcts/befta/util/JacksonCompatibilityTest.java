@@ -66,6 +66,32 @@ class JacksonCompatibilityTest {
         assertEquals(date, JsonUtils.readObjectFromJsonText("1709210096789", Date.class));
     }
 
+    private static class PrimitivePayload {
+        public int count;
+        public boolean enabled;
+        public long total;
+        public double ratio;
+    }
+
+    @Test
+    void omittedPrimitivesUseJavaDefaults() throws IOException {
+        PrimitivePayload payload = JsonUtils.readObjectFromJsonText("{}",
+                PrimitivePayload.class);
+
+        assertEquals(0, payload.count);
+        assertEquals(false, payload.enabled);
+        assertEquals(0L, payload.total);
+        assertEquals(0.0d, payload.ratio);
+
+        PrimitivePayload explicit = JsonUtils.readObjectFromJsonText(
+                "{\"count\":0,\"enabled\":false,\"total\":0,\"ratio\":0.0}",
+                PrimitivePayload.class);
+        assertEquals(payload.count, explicit.count);
+        assertEquals(payload.enabled, explicit.enabled);
+        assertEquals(payload.total, explicit.total);
+        assertEquals(payload.ratio, explicit.ratio);
+    }
+
     @Test
     void preservesInheritedTestDataAndRequestBodyFormats() throws Exception {
         JsonStoreWithInheritance store = new JsonStoreWithInheritance() {
