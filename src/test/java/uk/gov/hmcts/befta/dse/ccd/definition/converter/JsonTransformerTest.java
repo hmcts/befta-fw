@@ -7,13 +7,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junitpioneer.jupiter.SetEnvironmentVariable;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import uk.gov.hmcts.befta.dse.ccd.CcdEnvironment;
 import uk.gov.hmcts.befta.util.FileUtils;
@@ -51,6 +59,8 @@ class JsonTransformerTest {
         tempemptyFile.delete();
         FileUtils.deleteDirectory(DEFAULT_DEFINITIONS_PATH_JSON_EMPTY);
         FileUtils.deleteDirectory(TEMPORARY_DEFINITION_FOLDER);
+        FileUtils.deleteDirectory("temp_dir/JsonTransformerTest");
+        new File(DEFAULT_DEFINITIONS_PATH_JSON + ".xlsx").delete();
     }
 
     /**
@@ -120,6 +130,49 @@ class JsonTransformerTest {
         String actual = jsonTransformer.transformToExcel();
         assertEquals(expected, actual);
         assertTrue(tempfile.delete());
+    }
+
+    @Test
+    @SetEnvironmentVariable(key = "TEST_URL", value = "http://localhost:8080/dummy-api")
+    void roundtripsJsonThroughExcelAndBack(@TempDir Path tempDir) throws IOException {
+        Path excelOutput = tempDir.resolve("excel");
+        Path jsonOutput = tempDir.resolve("json");
+
+        JsonTransformer jsonTransformer =
+            new JsonTransformer(CcdEnvironment.PREVIEW, DEFAULT_DEFINITIONS_PATH_JSON,
+                excelOutput.toString());
+
+        String excelPath = jsonTransformer.transformToExcel();
+        assertTrue(new File(excelPath).isFile());
+
+        try (Workbook workbook = WorkbookFactory.create(new File(excelPath))) {
+            Sheet jurisdictionSheet = workbook.getSheet("Jurisdiction");
+            Sheet caseTypeSheet = workbook.getSheet("CaseType");
+
+            assertNotNull(jurisdictionSheet);
+            assertNotNull(caseTypeSheet);
+            assertEquals("Jurisdiction", jurisdictionSheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals("CaseType", caseTypeSheet.getRow(0).getCell(0).getStringCellValue());
+        }
+
+        ExcelTransformer excelTransformer =
+            new ExcelTransformer(excelPath, jsonOutput.toString(), true);
+        String roundtripFolder = excelTransformer.transformToJson();
+
+        Path jurisdictionJson =
+            Path.of(roundtripFolder, "common", "Jurisdiction.json");
+        Path caseTypeJson =
+            Path.of(roundtripFolder, "common", "CaseType.json");
+
+        assertTrue(jurisdictionJson.toFile().isFile());
+        assertTrue(caseTypeJson.toFile().isFile());
+
+        ObjectMapper objectMapper = new ObjectMapper();
+        JsonNode jurisdictions = objectMapper.readTree(jurisdictionJson.toFile());
+        JsonNode caseTypes = objectMapper.readTree(caseTypeJson.toFile());
+
+        assertEquals("AUTOTEST1", jurisdictions.get(0).get("ID").asString());
+        assertEquals("AAT", caseTypes.get(0).get("ID").asString());
     }
 
 }

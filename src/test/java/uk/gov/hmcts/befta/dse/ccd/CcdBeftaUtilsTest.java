@@ -37,6 +37,8 @@ class CcdBeftaUtilsTest {
 
     @AfterEach
     void cleanup() {
+        new File(DEFAULT_DEFINITIONS_PATH_JSON + ".xlsx").delete();
+        FileUtils.deleteDirectory(tempFolder);
         excelFile = null;
         jsonFolder = null;
         tempFolder = null;
