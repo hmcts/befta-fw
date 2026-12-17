@@ -1,28 +1,26 @@
 package uk.gov.hmcts.befta.util;
 
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.util.StdDateFormat;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.TimeZone;
 import java.util.function.Supplier;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 import uk.gov.hmcts.befta.exception.FunctionalTestException;
 
 public class JsonUtils {
 
-    private static final JsonMapper mapper = JsonMapper.builder()
-        .changeDefaultPropertyInclusion(incl -> incl.withValueInclusion(JsonInclude.Include.ALWAYS))
-        .defaultTimeZone(TimeZone.getTimeZone("UTC"))
-        .defaultDateFormat(new StdDateFormat().withColonInTimeZone(true))
-        .enable(DateTimeFeature.WRITE_UTC_AS_OFFSET)
+    private static final JsonMapper mapper = JsonMapper
+        .builderWithJackson2Defaults()
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
         .build();
+
+    public static JsonMapper getJsonMapper() {
+        return mapper;
+    }
 
     public static <T> T readObjectFromJsonResource(String resource, Class<T> objectType)
             throws IOException {

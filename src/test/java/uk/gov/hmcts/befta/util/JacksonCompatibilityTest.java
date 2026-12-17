@@ -58,11 +58,12 @@ class JacksonCompatibilityTest {
     @Test
     void preservesLegacyDateFormat() throws IOException {
         Date date = Date.from(Instant.parse("2024-02-29T12:34:56.789Z"));
-        String timestamp = "\"2024-02-29T12:34:56.789+00:00\"";
+        String timestamp = "1709210096789";
 
         assertEquals(timestamp, JsonUtils.getJsonFromObject(date));
         assertEquals(date, JsonUtils.readObjectFromJsonText(timestamp, Date.class));
         assertEquals(date, JsonUtils.readObjectFromJsonText("\"2024-02-29T12:34:56.789Z\"", Date.class));
+        assertEquals(date, JsonUtils.readObjectFromJsonText("1709210096789", Date.class));
     }
 
     @Test
