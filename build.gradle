@@ -155,7 +155,6 @@ ext {
 }
 
 dependencies {
-    implementation platform('io.github.openfeign:feign-bom:13.18')
     implementation platform('org.springframework.boot:spring-boot-dependencies:4.1.3')
     implementation platform('org.springframework.cloud:spring-cloud-dependencies:2025.1.5')
 
@@ -165,8 +164,16 @@ dependencies {
     implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.20.0"
     api "io.cucumber:cucumber-java:${cucumberVersion}"
     api "io.cucumber:cucumber-junit-platform-engine:${cucumberVersion}"
-    implementation "io.github.openfeign:feign-jackson3"
-    implementation "io.github.openfeign:feign-core"
+    implementation("io.github.openfeign:feign-jackson3") {
+        version {
+            strictly "13.18"
+        }
+    }
+    implementation("io.github.openfeign:feign-core") {
+        version {
+            strictly "13.18"
+        }
+    }
     implementation "io.rest-assured:rest-assured:6.3.0"
     implementation "org.apache.commons:commons-lang3:3.22.0"
     implementation "org.apache.httpcomponents:httpcore:4.4.16"
@@ -175,7 +182,7 @@ dependencies {
     implementation "org.aspectj:aspectjweaver:1.9.27"
     implementation "org.json:json:20260814"
     api "org.junit.platform:junit-platform-suite:${junitJupiterVersion}"
-    implementation "org.opentest4j:opentest4j" // Linked to Junit Jupiter
+    implementation "org.opentest4j:opentest4j:1.3.0" // Linked to Junit Jupiter
     implementation "org.slf4j:slf4j-api"
     implementation "org.springframework.cloud:spring-cloud-openfeign-core"
     implementation "tools.jackson.core:jackson-databind"
