@@ -4,11 +4,10 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 
-import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
-import com.fasterxml.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
+import tools.jackson.databind.node.ArrayNode;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -20,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import uk.gov.hmcts.befta.exception.DefinitionTransformerException;
 import uk.gov.hmcts.befta.util.FileUtils;
 
 public class ExcelTransformer {
@@ -27,7 +27,7 @@ public class ExcelTransformer {
             "AuthorisationCaseField", "AuthorisationCaseState", "AuthorisationCaseType", "AuthorisationComplexType",
             "CaseEventToFields", "CaseField", "CaseRoles", "CaseTypeTab", "SearchInputFields", "SearchResultFields",
             "State", "WorkBasketInputFields", "WorkBasketResultFields", "Category", "SearchAlias");
-    private ObjectWriter writer = new ObjectMapper().writer(new DefaultPrettyPrinter());
+    private ObjectWriter writer = new ObjectMapper().writerWithDefaultPrettyPrinter();
     private SheetReader sheetTransformer = new SheetReader();
     private HashMap<String, ArrayNode> defFileMap = new HashMap<>();
     private ObjectMapper objectMapper = new ObjectMapper();
@@ -59,17 +59,18 @@ public class ExcelTransformer {
      * Read Excel file and return a Workbook object
      */
     private Workbook getExcelFile(String filePath) {
-        FileInputStream fInputStream = null;
-        Workbook excelWorkBook = null;
-        try {
-            fInputStream = new FileInputStream(filePath.trim());
+        Workbook excelWorkBook;
+        try (FileInputStream fInputStream = new FileInputStream(filePath.trim())) {
             String fileName = new File(filePath.trim()).getName().replace(".xlsx", "");
             setFileName(fileName);
             /* Create the workbook object. */
             excelWorkBook = WorkbookFactory.create(fInputStream);
         } catch (IOException e) {
-            e.printStackTrace();
-        } catch (IllegalStateException ignored) {
+            throw new DefinitionTransformerException(
+                "Unable to read Excel file: " + filePath, e);
+        } catch (IllegalStateException e) {
+            throw new DefinitionTransformerException(
+                "Unable to read Excel file: " + filePath, e);
         }
         return excelWorkBook;
     }
@@ -83,13 +84,17 @@ public class ExcelTransformer {
      * @return HashMap<String,ArrayNode>
      */
     private HashMap<String, ArrayNode> parseExcelFile(String xlxsPath) {
-        Workbook workbook = getExcelFile(xlxsPath);
-        int numberOfSheets = workbook.getNumberOfSheets();
-        for (int i = 0; i < numberOfSheets; i++) {
-            Sheet sheet = workbook.getSheetAt(i);
-            String sheetName = workbook.getSheetAt(i).getSheetName();
-            ArrayNode sheetObject = sheetTransformer.transformToJson(sheet);
-            defFileMap.put(sheetName, sheetObject);
+        try (Workbook workbook = getExcelFile(xlxsPath)) {
+            int numberOfSheets = workbook.getNumberOfSheets();
+            for (int i = 0; i < numberOfSheets; i++) {
+                Sheet sheet = workbook.getSheetAt(i);
+                String sheetName = workbook.getSheetAt(i).getSheetName();
+                ArrayNode sheetObject = sheetTransformer.transformToJson(sheet);
+                defFileMap.put(sheetName, sheetObject);
+            }
+        } catch (IOException e) {
+            throw new DefinitionTransformerException(
+                "Unable to close Excel file: " + xlxsPath, e);
         }
         return defFileMap;
     }
@@ -106,7 +111,7 @@ public class ExcelTransformer {
      * @param outputFilePath
      */
     private String writeToJson(String outputFilePath) {
-        String jurisdiction = defFileMap.get("Jurisdiction").get(0).get("ID").asText();
+        String jurisdiction = defFileMap.get("Jurisdiction").get(0).get("ID").asString();
         String folderName = useJurisdictionAsFolderName ? jurisdiction : getFileName();
         String outputFolderPath = outputFilePath + File.separator + folderName;
         FileUtils.deleteDirectory(outputFolderPath);
@@ -141,7 +146,7 @@ public class ExcelTransformer {
     private Map<String, ArrayNode> splitIntoCaseTypes(ArrayNode combinedArrayNode) {
         Map<String, ArrayNode> caseTypeArrayNodes = getInitialEmptyMapContainingAnArrayNodeForEachCaseType();
         for (JsonNode node : combinedArrayNode) {
-            String caseTypeId = node.get("CaseTypeID").asText();
+            String caseTypeId = node.get("CaseTypeID").asString();
 
             // This means empty tab
             if (caseTypeId.isEmpty()) {
@@ -157,7 +162,7 @@ public class ExcelTransformer {
     private Map<String, ArrayNode> getInitialEmptyMapContainingAnArrayNodeForEachCaseType() {
         Map<String, ArrayNode> emptyNodes = new HashMap<>();
         for (JsonNode caseTypeNode : defFileMap.get("CaseType")) {
-            emptyNodes.put(caseTypeNode.get("ID").asText(), objectMapper.createArrayNode());
+            emptyNodes.put(caseTypeNode.get("ID").asString(), objectMapper.createArrayNode());
         }
         return emptyNodes;
     }

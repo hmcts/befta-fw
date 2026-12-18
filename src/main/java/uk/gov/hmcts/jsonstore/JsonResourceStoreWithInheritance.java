@@ -1,10 +1,10 @@
 
 package uk.gov.hmcts.jsonstore;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.MissingNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.MissingNode;
 
 public class JsonResourceStoreWithInheritance extends JsonStoreWithInheritance {
 
@@ -34,7 +34,7 @@ public class JsonResourceStoreWithInheritance extends JsonStoreWithInheritance {
             if (resource.toLowerCase().endsWith(".json"))
                 substore = buildObjectStoreInAResource(resource);
             if (substore != null && !substore.equals(MissingNode.getInstance())) {
-                String guid = substore.get(GUID).asText();
+                String guid = substore.get(GUID).asString();
                 validateGUID(guid);
                 if (substore.isArray()) {
                     for (int i = 0; i < substore.size(); i++)

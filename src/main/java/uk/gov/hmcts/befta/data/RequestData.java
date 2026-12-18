@@ -2,10 +2,12 @@ package uk.gov.hmcts.befta.data;
 
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.Data;
 import uk.gov.hmcts.befta.util.JsonUtils;
 
 @Data
+@JsonPropertyOrder({ "headers", "pathVariables", "queryParams", "body" })
 public class RequestData {
 
     private Map<String, Object> headers;

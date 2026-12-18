@@ -1,6 +1,6 @@
 package uk.gov.hmcts.befta.player;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.github.rholder.retry.Attempt;
 import com.github.rholder.retry.RetryException;
 import com.github.rholder.retry.RetryListener;
@@ -27,7 +27,6 @@ import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.http.NoHttpResponseException;
 import org.apache.http.impl.EnglishReasonPhraseCatalog;
 import org.aspectj.util.FileUtil;
-import org.junit.Assert;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uk.gov.hmcts.befta.AuthenticationRetryConfiguration;
@@ -664,7 +663,9 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         int responseCode = scenarioContext.getTheResponse().getResponseCode();
         scenario.log("Response code: " + responseCode);
         boolean responseCodePositive = responseCode / 100 == 2;
-        Assert.assertTrue("Response code '" + responseCode + "' is not a success code.", responseCodePositive);
+        if (!responseCodePositive) {
+            throw new AssertionError("Response code '" + responseCode + "' is not a success code.");
+        }
     }
 
     @Override
@@ -673,8 +674,9 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         int responseCode = scenarioContext.getTheResponse().getResponseCode();
         scenario.log("Response code: " + responseCode);
         boolean responseCodePositive = responseCode / 100 == 2;
-        Assert.assertFalse("Response code '" + responseCode + "' is unexpectedly a success code.",
-                responseCodePositive);
+        if (responseCodePositive) {
+            throw new AssertionError("Response code '" + responseCode + "' is unexpectedly a success code.");
+        }
     }
 
     @Override
@@ -741,7 +743,9 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         boolean anyVerificationIssue = issueWithResponseCode != null
                 || (issuesInResponseHeaders != null && headerPolicy.equals(ResponseHeaderCheckPolicy.FAIL_TEST))
                 || issuesInResponseBody != null;
-        Assert.assertFalse(allVerificationIssues.toString(), anyVerificationIssue);
+        if (anyVerificationIssue) {
+            throw new AssertionError(allVerificationIssues.toString());
+        }
     }
 
     @Override

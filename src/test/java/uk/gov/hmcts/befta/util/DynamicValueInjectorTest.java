@@ -3,7 +3,7 @@ package uk.gov.hmcts.befta.util;
 import static org.mockito.Mockito.mockStatic;
 
 import org.apache.logging.log4j.util.Strings;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,7 +80,7 @@ public class DynamicValueInjectorTest {
 
         DynamicValueInjector underTest = DynamicValueInjectorFactory.create(taAdapter, testData, scenarioContext);
 
-        Assert.assertEquals("[[DEFAULT_AUTO_VALUE]]", testData.getRequest().getPathVariables().get("uid"));
+        Assertions.assertEquals("[[DEFAULT_AUTO_VALUE]]", testData.getRequest().getPathVariables().get("uid"));
 
         underTest.injectDataFromContextBeforeApiCall();
         // Mocking
@@ -97,11 +97,11 @@ public class DynamicValueInjectorTest {
                 .thenReturn("PassQ@rT");
 
         // Mocked behavior
-        Assert.assertEquals("mutlu.sancaktutar@hmcts.net", testData.getRequest().getPathVariables().get("email"));
+        Assertions.assertEquals("mutlu.sancaktutar@hmcts.net", testData.getRequest().getPathVariables().get("email"));
 
-        Assert.assertEquals("token value", testData.getRequest().getPathVariables().get("token"));
-        Assert.assertEquals("token value at index 2", testData.getRequest().getPathVariables().get("token_2"));
-        Assert.assertEquals("token value", testData.getRequest().getBody().get("event_token"));
+        Assertions.assertEquals("token value", testData.getRequest().getPathVariables().get("token"));
+        Assertions.assertEquals("token value at index 2", testData.getRequest().getPathVariables().get("token_2"));
+        Assertions.assertEquals("token value", testData.getRequest().getBody().get("event_token"));
     }
 
     @Test
@@ -137,48 +137,48 @@ public class DynamicValueInjectorTest {
                 .thenReturn("PassQ@rT");
 
         // Mocked behavior
-        Assert.assertEquals("[[DEFAULT_AUTO_VALUE]]", testData.getRequest().getPathVariables().get("uid"));
+        Assertions.assertEquals("[[DEFAULT_AUTO_VALUE]]", testData.getRequest().getPathVariables().get("uid"));
 
         underTest.injectDataFromContextBeforeApiCall();
-        Assert.assertEquals(
+        Assertions.assertEquals(
                 "a.user@http://idam.hmcts.bla.bla/token value at index 2#http://idamuser.hmcts.bla.bla/documents/binary",
                 testData.getRequest().getPathVariables().get("dummyComplexPathVariable"));
 
-        Assert.assertEquals("http://idam.hmcts.bla.bla/documents/binary",
+        Assertions.assertEquals("http://idam.hmcts.bla.bla/documents/binary",
                 testData.getRequest().getPathVariables().get("binanyUrlOverIdam"));
-        Assert.assertEquals("http://idam.hmcts.bla.bla", testData.getRequest().getPathVariables().get("justIdamUrl"));
-        Assert.assertEquals("http://idamuser.hmcts.bla.bla/documents/binary",
+        Assertions.assertEquals("http://idam.hmcts.bla.bla", testData.getRequest().getPathVariables().get("justIdamUrl"));
+        Assertions.assertEquals("http://idamuser.hmcts.bla.bla/documents/binary",
                 testData.getRequest().getBody().get("event_token"));
 
-        Assert.assertNull(testData.getRequest().getBody().get("nullValueField"));
-        Assert.assertEquals(Strings.EMPTY, testData.getExpectedResponse().getBody().get("emptyString"));
-        Assert.assertEquals(4.6, testData.getExpectedResponse().getBody().get("onlyStaticNumber"));
-        Assert.assertEquals("string without any dynamic part",
+        Assertions.assertNull(testData.getRequest().getBody().get("nullValueField"));
+        Assertions.assertEquals(Strings.EMPTY, testData.getExpectedResponse().getBody().get("emptyString"));
+        Assertions.assertEquals(4.6, testData.getExpectedResponse().getBody().get("onlyStaticNumber"));
+        Assertions.assertEquals("string without any dynamic part",
                 testData.getExpectedResponse().getBody().get("onlyStaticString"));
-        Assert.assertEquals("token value at index 2", testData.getExpectedResponse().getBody().get("onlyFormulaOnly"));
-        Assert.assertEquals(
+        Assertions.assertEquals("token value at index 2", testData.getExpectedResponse().getBody().get("onlyFormulaOnly"));
+        Assertions.assertEquals(
                 "{{DEFINITION_STORE_URL_BASE}}",
                 testData.getExpectedResponse().getBody().get("oneEnvironmentVariableOnly"));
-        Assert.assertEquals(
+        Assertions.assertEquals(
                 "{{DEFINITION_STORE_URL_BASE}}Pa55word11{{DEFINITION_STORE_URL_BASE}}",
                 testData.getExpectedResponse().getBody().get("threeEnvironmentVariablesOnly"));
-        Assert.assertEquals("token value at index 2token value at index 2",
+        Assertions.assertEquals("token value at index 2token value at index 2",
                 testData.getExpectedResponse().getBody().get("twoFormulasOnly"));
-        Assert.assertEquals(
+        Assertions.assertEquals(
                 "token value at index 2{{DEFINITION_STORE_URL_BASE}}abc123{{DEFINITION_STORE_URL_BASE}}",
                 testData.getExpectedResponse().getBody().get("complicatedNestedValue_1"));
-        Assert.assertEquals(
+        Assertions.assertEquals(
                 "abctoken value at index 2.=.{{DEFINITION_STORE_URL_BASE}}token value at index 2abc123{{DEFINITION_STORE_URL_BASE}}",
                 testData.getExpectedResponse().getBody().get("complicatedNestedValue_2"));
         underTest.injectDataFromContextAfterApiCall();
         Mockito.when(EnvironmentVariableUtils.getRequiredVariable("IDAM_API_URL_BASE"))
                 .thenReturn("http://idam.hmcts.bla.bla");
 
-        Assert.assertEquals("http://defstore.hmcts.bla.blaPa55word11http://defstore.hmcts.bla.bla",
+        Assertions.assertEquals("http://defstore.hmcts.bla.blaPa55word11http://defstore.hmcts.bla.bla",
                 testData.getExpectedResponse().getBody().get("threeEnvironmentVariablesOnly"));
-        Assert.assertEquals("token value at index 2http://defstore.hmcts.bla.blaabc123http://defstore.hmcts.bla.bla",
+        Assertions.assertEquals("token value at index 2http://defstore.hmcts.bla.blaabc123http://defstore.hmcts.bla.bla",
                 testData.getExpectedResponse().getBody().get("complicatedNestedValue_1"));
-        Assert.assertEquals(
+        Assertions.assertEquals(
                 "abctoken value at index 2.=.http://defstore.hmcts.bla.blatoken value at index 2abc123http://defstore.hmcts.bla.bla",
                 testData.getExpectedResponse().getBody().get("complicatedNestedValue_2"));
 
@@ -238,41 +238,41 @@ public class DynamicValueInjectorTest {
 
         // ASSERT
         assertCustomValuesTestData(testData, expectedResponse);
-        Assert.assertEquals("BEFORE-INLINE-AFTER", testData.getRequest().getBody().get("inline-value"));
+        Assertions.assertEquals("BEFORE-INLINE-AFTER", testData.getRequest().getBody().get("inline-value"));
     }
 
     private void assertCustomValuesTestData(HttpTestData testData, Object expectedResponse) {
         // check string test data
-        Assert.assertNull(testData.getRequest().getBody().get("null-check"));
+        Assertions.assertNull(testData.getRequest().getBody().get("null-check"));
 
         // check string test data
-        Assert.assertEquals(expectedResponse,
+        Assertions.assertEquals(expectedResponse,
                 testData.getRequest().getBody().get("test-custom-value"));
 
         // check map test data
         // : map > null
-        Assert.assertNull(((Map<?,?>)testData.getRequest().getBody().get("map")).get("null-check"));
+        Assertions.assertNull(((Map<?,?>)testData.getRequest().getBody().get("map")).get("null-check"));
         // : map > string
-        Assert.assertEquals(expectedResponse,
+        Assertions.assertEquals(expectedResponse,
                 ((Map<?,?>)testData.getRequest().getBody().get("map")).get("test-custom-value"));
         // : map > map
-        Assert.assertEquals(expectedResponse,
+        Assertions.assertEquals(expectedResponse,
                 ((Map<?,?>)((Map<?,?>)testData.getRequest().getBody().get("map")).get("map")).get("test-custom-value"));
         // : map > array
-        Assert.assertEquals(expectedResponse,
+        Assertions.assertEquals(expectedResponse,
                 ((ArrayList<?>)((Map<?,?>)testData.getRequest().getBody().get("map")).get("array")).get(0));
 
         // check array test data
         // : array > null
-        Assert.assertNull(((ArrayList<?>)testData.getRequest().getBody().get("array")).get(0));
+        Assertions.assertNull(((ArrayList<?>)testData.getRequest().getBody().get("array")).get(0));
         // : array > string
-        Assert.assertEquals(expectedResponse,
+        Assertions.assertEquals(expectedResponse,
                 ((ArrayList<?>)testData.getRequest().getBody().get("array")).get(1));
         // : array > map
-        Assert.assertEquals(expectedResponse,
+        Assertions.assertEquals(expectedResponse,
                 ((Map<?,?>)((ArrayList<?>)testData.getRequest().getBody().get("array")).get(2)).get("test-custom-value"));
         // : array > array
-        Assert.assertEquals(expectedResponse,
+        Assertions.assertEquals(expectedResponse,
                 ((ArrayList<?>)((ArrayList<?>)testData.getRequest().getBody().get("array")).get(3)).get(0));
     }
 

@@ -1,13 +1,12 @@
 package uk.gov.hmcts.jsonstore;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.BooleanNode;
-import com.fasterxml.jackson.databind.node.NullNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.BooleanNode;
+import tools.jackson.databind.node.NullNode;
+import tools.jackson.databind.node.ObjectNode;
+
 import com.google.common.collect.Sets;
 
 import java.util.HashMap;
@@ -18,6 +17,7 @@ import java.util.UUID;
 
 import uk.gov.hmcts.befta.exception.InvalidTestDataException;
 import uk.gov.hmcts.befta.exception.ParentNotFoundException;
+import uk.gov.hmcts.befta.util.JsonUtils;
 import uk.gov.hmcts.befta.util.ReflectionUtils;
 
 public abstract class JsonStoreWithInheritance {
@@ -74,9 +74,7 @@ public abstract class JsonStoreWithInheritance {
         if (objectLibrary == null) {
             objectLibrary = new HashMap<String, T>();
             Set<String> keys = getNodeLibrary().keySet();
-            ObjectMapper om = new ObjectMapper();
-            om.enable(SerializationFeature.INDENT_OUTPUT);
-            om.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                ObjectMapper om = JsonUtils.getJsonMapper();
             for (String key : keys) {
                 JsonNode nodeInLibrary = nodeLibrary.get(key);
                 String jsonText = om.writeValueAsString(nodeInLibrary);
@@ -123,11 +121,11 @@ public abstract class JsonStoreWithInheritance {
             return;
         JsonNode parentIdField = object.get(inheritanceFieldName);
         if (parentIdField != null) {
-            String parentId = parentIdField.asText();
+            String parentId = parentIdField.asString();
             JsonNode parentNode = nodeLibrary.get(parentId);
             throwExceptionIfParentNotFound(object, parentNode, parentId);
             inheritAndOverlayValuesFor(parentNode);
-            Iterator<String> parentIterator = parentNode.fieldNames();
+            Iterator<String> parentIterator = parentNode.propertyNames().iterator();
             while (parentIterator.hasNext()) {
                 String fieldNameInParent = parentIterator.next();
                 if (!isInheritanceMechanismField(fieldNameInParent)) {
@@ -153,7 +151,7 @@ public abstract class JsonStoreWithInheritance {
                 ((ArrayNode) thisField).forEach(element -> {
                     inheritAndOverlayValuesFor(element);
                 });
-                if (thisField.size() > 0 && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(thisField.get(0).asText())) {
+                if (thisField.size() > 0 && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(thisField.get(0).asString())) {
                     ((ArrayNode) parentFieldCopy).removeAll();
                     for (int e = 0; e < thisField.size(); e++) {
                         ((ArrayNode) parentFieldCopy).add(thisField.get(e));
@@ -162,7 +160,7 @@ public abstract class JsonStoreWithInheritance {
                     ((ArrayNode) parentFieldCopy).addAll((ArrayNode) thisField);
                 }
                 ((ObjectNode) object).set(fieldNameInParent, parentFieldCopy);
-            } else if (thisField.isContainerNode()) {
+            } else if (thisField.isContainer()) {
                 inheritAndOverlayValuesFor(thisField);
                 if (!(parentFieldCopy instanceof NullNode)) {
                     overlayFieldWith(parentFieldCopy, thisField);
@@ -175,7 +173,7 @@ public abstract class JsonStoreWithInheritance {
     }
 
     private boolean shouldApplyInheritanceOn(JsonNode object) {
-        if (object == null || !object.isContainerNode())
+        if (object == null || !object.isContainer())
             return false;
         if (object.has(INHERITANCE_APPLIED))
             return false;
@@ -186,7 +184,7 @@ public abstract class JsonStoreWithInheritance {
         if (parentNode == null) {
             String idPart = "an object without a " + idFieldName + " value specified";
             if (object.has(idFieldName)) {
-                idPart = object.get(idFieldName).asText();
+                idPart = object.get(idFieldName).asString();
             }
             throw new ParentNotFoundException("Parent object with key " + parentId + " not found for " + idPart + ".");
         }
@@ -194,7 +192,7 @@ public abstract class JsonStoreWithInheritance {
 
     private void overlayFieldWith(JsonNode overlaidField, JsonNode overlayingField) {
         if (overlayingField.isArray()) {
-            if (overlayingField.size() > 0 && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(overlayingField.get(0).asText())) {
+            if (overlayingField.size() > 0 && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(overlayingField.get(0).asString())) {
                 ((ArrayNode) overlaidField).removeAll();
                 for (int e = 1; e < overlayingField.size(); e++) {
                     ((ArrayNode) overlaidField).add(overlayingField.get(e));
@@ -202,13 +200,13 @@ public abstract class JsonStoreWithInheritance {
             } else
                 ((ArrayNode) overlaidField).addAll((ArrayNode) overlayingField);
         } else {
-            Iterator<String> overlayingSubfields = overlayingField.fieldNames();
+            Iterator<String> overlayingSubfields = overlayingField.propertyNames().iterator();
             while (overlayingSubfields.hasNext()) {
                 String overlayingSubFieldName = overlayingSubfields.next();
                 if (!isInheritanceMechanismField(overlayingSubFieldName)) {
                     JsonNode overlayingSubField = overlayingField.get(overlayingSubFieldName);
                     JsonNode overlaidSubField = overlaidField.get(overlayingSubFieldName);
-                    if (overlaidSubField != null && overlaidSubField.isContainerNode()) {
+                    if (overlaidSubField != null && overlaidSubField.isContainer()) {
                         overlayFieldWith(overlaidSubField, overlayingSubField);
                     } else if (overlaidField instanceof ObjectNode) {
                         ((ObjectNode) overlaidField).set(overlayingSubFieldName, overlayingSubField);
@@ -227,7 +225,7 @@ public abstract class JsonStoreWithInheritance {
         String keyFromIdField;
         if (shouldPlaceInLibrary(object)) {
             if (object.has(idFieldName)) {
-                keyFromIdField = object.get(idFieldName).asText();
+                keyFromIdField = object.get(idFieldName).asString();
             } else {
                 keyFromIdField = UUID.randomUUID().toString();
             }

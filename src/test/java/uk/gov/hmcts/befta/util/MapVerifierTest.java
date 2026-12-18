@@ -1,8 +1,8 @@
 package uk.gov.hmcts.befta.util;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static uk.gov.hmcts.befta.util.ExpectedValuePlaceholder.ANYTHING_PRESENT;
 import static uk.gov.hmcts.befta.util.ExpectedValuePlaceholder.ANY_DATE_NOT_NULLABLE;
@@ -22,7 +22,7 @@ import static uk.gov.hmcts.befta.util.ExpectedValuePlaceholder.ANY_STRING_NULLAB
 import static uk.gov.hmcts.befta.util.ExpectedValuePlaceholder.ANY_TIMESTAMP_NOT_NULLABLE;
 import static uk.gov.hmcts.befta.util.ExpectedValuePlaceholder.ANY_TIMESTAMP_NULLABLE;
 
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
@@ -72,14 +72,14 @@ public class MapVerifierTest {
         @Test
         void shouldNotVerifyNullVsNonNull() {
             MapVerificationResult result = new MapVerifier("", 999).verifyMap(new HashMap<String, Object>(), null);
-            Assert.assertArrayEquals(new Object[] { "Map is expected to be non-null, but is actually null." },
+            Assertions.assertArrayEquals(new Object[] { "Map is expected to be non-null, but is actually null." },
                     result.getAllIssues().toArray());
         }
 
         @Test
         void shouldNotVerifyNonNullVsNull() {
             MapVerificationResult result = new MapVerifier("", 999).verifyMap(null, new HashMap<String, Object>());
-            Assert.assertArrayEquals(new Object[] { "Map is expected to be null, but is actually not." },
+            Assertions.assertArrayEquals(new Object[] { "Map is expected to be null, but is actually not." },
                     result.getAllIssues().toArray());
         }
 
@@ -631,12 +631,12 @@ public class MapVerifierTest {
 
             actual.put("key1", "value1");
             MapVerificationResult result = new MapVerifier("actualResponse.body", 0).verifyMap(expected, actual);
-            Assert.assertArrayEquals(new Object[] { "actualResponse.body has unexpected field(s): [key1]" },
+            Assertions.assertArrayEquals(new Object[] { "actualResponse.body has unexpected field(s): [key1]" },
                     result.getAllIssues().toArray());
 
             actual.put("number", 15);
             result = new MapVerifier("actualResponse.body", 0).verifyMap(expected, actual);
-            Assert.assertArrayEquals(new Object[] { "actualResponse.body has unexpected field(s): [key1, number]" },
+            Assertions.assertArrayEquals(new Object[] { "actualResponse.body has unexpected field(s): [key1, number]" },
                     result.getAllIssues().toArray());
         }
 
@@ -647,14 +647,14 @@ public class MapVerifierTest {
 
             expected.put("key1", "value1");
             MapVerificationResult result = new MapVerifier("actualResponse.body", 0).verifyMap(expected, actual);
-            Assert.assertArrayEquals(
+            Assertions.assertArrayEquals(
                     new Object[] {
                             "actualResponse.body lacks [key1] field(s) that was/were actually expected to be there." },
                     result.getAllIssues().toArray());
 
             expected.put("number", 15);
             result = new MapVerifier("actualResponse.body", 0).verifyMap(expected, actual);
-            Assert.assertArrayEquals(new Object[] {
+            Assertions.assertArrayEquals(new Object[] {
                     "actualResponse.body lacks [key1, number] field(s) that was/were actually expected to be there." },
                     result.getAllIssues().toArray());
         }
@@ -669,7 +669,7 @@ public class MapVerifierTest {
             expected.put("key20", "samevalue");
             actual.put("key21", "samevalue");
             MapVerificationResult result = new MapVerifier("actualResponse.body", 0).verifyMap(expected, actual);
-            Assert.assertArrayEquals(
+            Assertions.assertArrayEquals(
                     new Object[] { "actualResponse.body has unexpected field(s): [key21]",
                             "actualResponse.body lacks [key20] field(s) that was/were actually expected to be there." },
                     result.getAllIssues().toArray());
@@ -677,7 +677,7 @@ public class MapVerifierTest {
             expected.put("key30", "samevalue");
             actual.put("key31", "samevalue");
             result = new MapVerifier("actualResponse.body", 0).verifyMap(expected, actual);
-            Assert.assertArrayEquals(new Object[] { "actualResponse.body has unexpected field(s): [key21, key31]",
+            Assertions.assertArrayEquals(new Object[] { "actualResponse.body has unexpected field(s): [key21, key31]",
                     "actualResponse.body lacks [key20, key30] field(s) that was/were actually expected to be there." },
                     result.getAllIssues().toArray());
         }
@@ -693,14 +693,14 @@ public class MapVerifierTest {
             actual.put("key2", "value2_bad");
             MapVerificationResult result = new MapVerifier("actualResponse.body", 0).verifyMap(expected, actual);
             assertFalse(result.isVerified());
-            Assert.assertArrayEquals(new Object[] {
+            Assertions.assertArrayEquals(new Object[] {
                     "actualResponse.body contains 1 bad value(s): [key2: expected 'value2' but got 'value2_bad']" },
                     result.getAllIssues().toArray());
 
             expected.put("key3", "value3");
             actual.put("key3", "value3_bad");
             result = new MapVerifier("actualResponse.body", 0).verifyMap(expected, actual);
-            Assert.assertArrayEquals(new Object[] {
+            Assertions.assertArrayEquals(new Object[] {
                     "actualResponse.body contains 2 bad value(s): [key2: expected 'value2' but got 'value2_bad', "
                             + "key3: expected 'value3' but got 'value3_bad']" },
                     result.getAllIssues().toArray());
@@ -708,7 +708,7 @@ public class MapVerifierTest {
             expected.put("key30", "samevalue");
             actual.put("key31", "samevalue");
             result = new MapVerifier("actualResponse.body", 0).verifyMap(expected, actual);
-            Assert.assertArrayEquals(new Object[] { "actualResponse.body has unexpected field(s): [key31]",
+            Assertions.assertArrayEquals(new Object[] { "actualResponse.body has unexpected field(s): [key31]",
                     "actualResponse.body lacks [key30] field(s) that was/were actually expected to be there.",
                     "actualResponse.body contains 2 bad value(s): [key2: expected 'value2' but got 'value2_bad', "
                             + "key3: expected 'value3' but got 'value3_bad']" },
@@ -770,7 +770,7 @@ public class MapVerifierTest {
             subsubmap2.put("subsubmapfield3b", "subsubmapfield3");
 
             MapVerificationResult result = new MapVerifier("actualResponse.body", 0).verifyMap(expected, actual);
-            Assert.assertArrayEquals(new Object[] {
+            Assertions.assertArrayEquals(new Object[] {
                     "actualResponse.body.submap.subsubmap has unexpected field(s): [subsubmapfield3b]",
                     "actualResponse.body.submap.subsubmap lacks [subsubmapfield3a] field(s) that was/were actually "
                             + "expected to be there.",
@@ -802,7 +802,7 @@ public class MapVerifierTest {
                     .getBody();
 
             MapVerificationResult result = new MapVerifier("actualResponse.body", 5).verifyMap(expected, actual);
-            Assert.assertArrayEquals(new Object[] {
+            Assertions.assertArrayEquals(new Object[] {
                     "actualResponse.body.user contains a bad value: idam[0] contains a bad value: jurisdiction: "
                             + "expected 'AUTOTEST1' but got 'AUTOTEST1_x'" },
                     result.getAllIssues().toArray());
@@ -837,7 +837,7 @@ public class MapVerifierTest {
 
             MapVerificationResult result = new MapVerifier("actualResponse.body", 5).verifyMap(expected, actual);
 
-            Assert.assertArrayEquals(new Object[] {
+            Assertions.assertArrayEquals(new Object[] {
                     "actualResponse.body.details contains a bad value: actualResponse.body.details.field_errors has unexpected number of elements. Expected: 1, but actual: 2." },
                     result.getAllIssues().toArray());
 
@@ -1255,8 +1255,8 @@ public class MapVerifierTest {
         if (issues.length == 0) {
             assertTrue(result.isVerified());
         } else {
-            Assert.assertFalse(result.isVerified());
-            Assert.assertArrayEquals(issues, result.getAllIssues().toArray(new String[] {}));
+            Assertions.assertFalse(result.isVerified());
+            Assertions.assertArrayEquals(issues, result.getAllIssues().toArray(new String[] {}));
         }
     }
 
