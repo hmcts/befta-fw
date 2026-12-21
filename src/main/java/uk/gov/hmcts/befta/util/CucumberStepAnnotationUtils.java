@@ -7,184 +7,127 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.annotation.Annotation;
+import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.Map;
 
 public final class CucumberStepAnnotationUtils {
 
-    private static Logger logger = LoggerFactory.getLogger(CucumberStepAnnotationUtils.class);
+    private static final Logger logger = LoggerFactory.getLogger(CucumberStepAnnotationUtils.class);
 
-    // Hide Utility Class Constructor : Utility classes should not have a public or default constructor (squid:S1118)
-    private CucumberStepAnnotationUtils() { }
+    private static final String [] SUFFIXES = {"", ",", "."};
+
+    private CucumberStepAnnotationUtils() {
+    }
 
     public static void injectCommonSyntacticFlexibilitiesIntoStepDefinitions(Class<?> testClass) {
         try {
-            Method[] methods = testClass.getMethods();
-
-            for (Method m : methods) {
-                Annotation[] annotations = m.getDeclaredAnnotations();
-
-                for (Annotation a : annotations) {
-                    if (a instanceof Given) {
-                        Given newGiven = newGiven((Given) a);
-                        replaceAnnotationClass(m, newGiven, Given.class);
-
-                    } else if (a instanceof Given.Givens) {
-                        Given.Givens newGivenRepeater = newGivenRepeater((Given.Givens) a);
-                        replaceAnnotationClass(m, newGivenRepeater, Given.Givens.class);
-
-                    } else if (a instanceof When) {
-                        When newWhen = newWhen((When) a);
-                        replaceAnnotationClass(m, newWhen, When.class);
-
-                    } else if (a instanceof When.Whens) {
-                        When.Whens newWhenRepeater = newWhenRepeater((When.Whens) a);
-                        replaceAnnotationClass(m, newWhenRepeater, When.Whens.class);
-
-                    } else if (a instanceof Then) {
-                        Then newThen = newThen((Then) a);
-                        replaceAnnotationClass(m, newThen, Then.class);
-
-                    } else if (a instanceof Then.Thens) {
-                        Then.Thens newThenRepeater = newThenRepeater((Then.Thens) a);
-                        replaceAnnotationClass(m, newThenRepeater, Then.Thens.class);
+            for (Method method : testClass.getMethods()) {
+                for (Annotation annotation : method.getDeclaredAnnotations()) {
+                    switch (annotation) {
+                        case Given given -> replaceSingle(method, given, Given.class, Given.Givens.class);
+                        case Given.Givens givens -> replaceRepeater(method, givens, Given.class, Given.Givens.class);
+                        case When when -> replaceSingle(method, when, When.class, When.Whens.class);
+                        case When.Whens whens -> replaceRepeater(method, whens, When.class, When.Whens.class);
+                        case Then then -> replaceSingle(method, then, Then.class, Then.Thens.class);
+                        case Then.Thens thens -> replaceRepeater(method, thens, Then.class, Then.Thens.class);
+                        default -> {
+                        }
                     }
                 }
             }
-        } catch (NoSuchFieldException | IllegalAccessException e) {
-            Logger logger = LoggerFactory.getLogger(CucumberStepAnnotationUtils.class);
+        } catch (ReflectiveOperationException e) {
             logger.error("Error occurred when adjusting cucumber step annotations.", e);
         }
     }
-    
-    @SuppressWarnings("unchecked")
-    private static void replaceAnnotationClass(final Method m, final Annotation annotation, final Class<? extends Annotation> clazz)
-            throws NoSuchFieldException, IllegalAccessException {
 
-        Class<?> superclass = m.getClass().getSuperclass();
-        Field declaredField = superclass.getDeclaredField("declaredAnnotations");
+    private static <A extends Annotation, C extends Annotation> void replaceSingle(
+            Method method, A annotation, Class<A> elementClass, Class<C> containerClass)
+            throws ReflectiveOperationException {
+        C container = createContainer(containerClass, elementClass,
+                                      createVariations(annotation, elementClass));
+        replaceAnnotations(method, container, containerClass, elementClass);
+    }
 
-        logger.info("initial accessibility of field {} is {}.", declaredField, declaredField.isAccessible());
+    private static <A extends Annotation, C extends Annotation> void replaceRepeater(
+            Method method, C container, Class<A> elementClass, Class<C> containerClass)
+            throws ReflectiveOperationException {
+        Object originalElements = containerClass.getMethod("value").invoke(container);
+        A[] repeatedElements = (A[]) originalElements;
+        A[] expandedElements = (A[]) Array.newInstance(elementClass, repeatedElements.length * 3);
 
-        if (!declaredField.isAccessible()) {
-            if (declaredField.trySetAccessible()) {
-                logger.info("accessibility of field {} set to true successfully", declaredField);
-            }
-            else {
-                logger.error("accessibility of field {} couldn't be set to true", declaredField);
-            }
+        for (int i = 0; i < repeatedElements.length; i++) {
+            A[] variations = createVariations(repeatedElements[i], elementClass);
+            System.arraycopy(variations, 0, expandedElements, i * 3, variations.length);
         }
 
-        Map<Class<? extends Annotation>, Annotation> map = (Map<Class<? extends Annotation>, Annotation>) declaredField.get(m);
-        map.put(clazz, annotation);
+        replaceAnnotations(method, createContainer(containerClass, elementClass, expandedElements),
+                           containerClass, null);
     }
 
-    private static Given newGiven(final Given annotation) {
-        return new Given() {
-            @Override
-            public Class<? extends Annotation> annotationType() {
-                return Given.class;
-            }
+    @SuppressWarnings("unchecked")
+    private static <A extends Annotation> A[] createVariations(A annotation, Class<A> elementClass)
+            throws ReflectiveOperationException {
+        String value = (String) elementClass.getMethod("value").invoke(annotation);
+        A[] variations = (A[]) Array.newInstance(elementClass, 3);
 
-            @Override
-            public String value() {
-                return substituteStepAnnotationValue(annotation.value());
-            }
-        };
+        for (int i = 0; i < SUFFIXES.length; i++) {
+            variations[i] = createElement(elementClass, value + SUFFIXES[i]);
+        }
+        return variations;
     }
 
-    private static Given.Givens newGivenRepeater(final Given.Givens a) {
-        return new Given.Givens() {
-            @Override
-            public Class<? extends Annotation> annotationType() {
-                return Given.Givens.class;
-            }
-
-            @Override
-            public Given[] value() {
-                Given[] oldValue = a.value();
-                for (int i = 0; i < oldValue.length; i++) {
-                    oldValue[i] = newGiven(oldValue[i]);
+    @SuppressWarnings("unchecked")
+    private static <A extends Annotation> A createElement(Class<A> elementClass, String value) {
+        return (A) Proxy.newProxyInstance(
+            elementClass.getClassLoader(),
+            new Class<?>[]{elementClass},
+            (proxy, method, args) -> {
+                if ("annotationType".equals(method.getName())) {
+                    return elementClass;
                 }
-                return oldValue;
-            }
-        };
-    }
-
-    private static Then newThen(final Then annotation) {
-        return new Then() {
-            @Override
-            public Class<? extends Annotation> annotationType() {
-                return Then.class;
-            }
-
-            @Override
-            public String value() {
-                return substituteStepAnnotationValue(annotation.value());
-            }
-        };
-    }
-
-    private static Then.Thens newThenRepeater(final Then.Thens a) {
-        return new Then.Thens() {
-            @Override
-            public Class<? extends Annotation> annotationType() {
-                return Then.Thens.class;
-            }
-
-            @Override
-            public Then[] value() {
-                Then[] oldValue = a.value();
-                for (int i = 0; i < oldValue.length; i++) {
-                    oldValue[i] = newThen(oldValue[i]);
+                if ("value".equals(method.getName())) {
+                    return value;
                 }
-                return oldValue;
-            }
-        };
+                return method.getDefaultValue();
+            });
     }
 
-    private static When newWhen(final When annotation) {
-        return new When() {
-            @Override
-            public Class<? extends Annotation> annotationType() {
-                return When.class;
-            }
-
-            @Override
-            public String value() {
-                return substituteStepAnnotationValue(annotation.value());
-            }
-        };
-    }
-
-    private static When.Whens newWhenRepeater(final When.Whens a) {
-        return new When.Whens() {
-            @Override
-            public Class<? extends Annotation> annotationType() {
-                return When.Whens.class;
-            }
-
-            @Override
-            public When[] value() {
-                When[] oldValue = a.value();
-                for (int i = 0; i < oldValue.length; i++) {
-                    oldValue[i] = newWhen(oldValue[i]);
+    @SuppressWarnings("unchecked")
+    private static <A extends Annotation, C extends Annotation> C createContainer(
+            Class<C> containerClass, Class<A> elementClass, A[] elements) {
+        return (C) Proxy.newProxyInstance(
+            containerClass.getClassLoader(),
+            new Class<?>[]{containerClass},
+            (proxy, method, args) -> {
+                if ("annotationType".equals(method.getName())) {
+                    return containerClass;
                 }
-                return oldValue;
-            }
-        };
+                if ("value".equals(method.getName())) {
+                    return elements;
+                }
+                return method.getDefaultValue();
+            });
     }
 
-    /*
-     * RDM-7423: Optional Comma or Full Stop At End Of DSL Elements: i.e. append optionals "(.)" & "(,)"
-     * 
-     * CCD-5362: Comply with stricter cucumber requirements by removing regex from cucumber expression 
-     * see https://github.com/cucumber/cucumber-expressions?tab=readme-ov-file#cucumber-expressions
-     * > Cucumber supports both Cucumber Expressions and Regular Expressions for defining Step Definitions, 
-     * > but you cannot mix Cucumber Expression syntax with Regular Expression syntax in the same expression.
-     */
-    private static String substituteStepAnnotationValue(final String value) {
-        return value + "(.)(,)";
+    @SuppressWarnings("unchecked")
+    private static void replaceAnnotations(Method method, Annotation annotation,
+                                           Class<? extends Annotation> classToPut,
+                                           Class<? extends Annotation> classToRemove)
+            throws ReflectiveOperationException {
+        Field declaredAnnotations = method.getClass().getSuperclass()
+                                          .getDeclaredField("declaredAnnotations");
+        if (!declaredAnnotations.trySetAccessible()) {
+            throw new IllegalAccessException("Unable to access declaredAnnotations");
+        }
+
+        Map<Class<? extends Annotation>, Annotation> annotations =
+            (Map<Class<? extends Annotation>, Annotation>) declaredAnnotations.get(method);
+        if (classToRemove != null) {
+            annotations.remove(classToRemove);
+        }
+        annotations.put(classToPut, annotation);
     }
 }

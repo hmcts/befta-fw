@@ -164,16 +164,7 @@ dependencies {
     implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.20.0"
     api "io.cucumber:cucumber-java:${cucumberVersion}"
     api "io.cucumber:cucumber-junit-platform-engine:${cucumberVersion}"
-    implementation("io.github.openfeign:feign-jackson3") {
-        version {
-            strictly "13.18"
-        }
-    }
-    implementation("io.github.openfeign:feign-core") {
-        version {
-            strictly "13.18"
-        }
-    }
+    implementation "io.github.openfeign:feign-jackson3:13.8.1"
     implementation "io.rest-assured:rest-assured:6.3.0"
     implementation "org.apache.commons:commons-lang3:3.22.0"
     implementation "org.apache.httpcomponents:httpcore:4.4.16"
