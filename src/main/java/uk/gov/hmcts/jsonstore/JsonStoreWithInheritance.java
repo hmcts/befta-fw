@@ -151,7 +151,7 @@ public abstract class JsonStoreWithInheritance {
                 ((ArrayNode) thisField).forEach(element -> {
                     inheritAndOverlayValuesFor(element);
                 });
-                if (thisField.size() > 0 && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(thisField.get(0).asString())) {
+                if (startsWithReplaceMarker(thisField)) {
                     ((ArrayNode) parentFieldCopy).removeAll();
                     for (int e = 0; e < thisField.size(); e++) {
                         ((ArrayNode) parentFieldCopy).add(thisField.get(e));
@@ -192,7 +192,7 @@ public abstract class JsonStoreWithInheritance {
 
     private void overlayFieldWith(JsonNode overlaidField, JsonNode overlayingField) {
         if (overlayingField.isArray()) {
-            if (overlayingField.size() > 0 && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(overlayingField.get(0).asString())) {
+            if (startsWithReplaceMarker(overlayingField)) {
                 ((ArrayNode) overlaidField).removeAll();
                 for (int e = 1; e < overlayingField.size(); e++) {
                     ((ArrayNode) overlaidField).add(overlayingField.get(e));
@@ -214,6 +214,11 @@ public abstract class JsonStoreWithInheritance {
                 }
             }
         }
+    }
+
+    private boolean startsWithReplaceMarker(JsonNode array) {
+        return array.size() > 0 && array.get(0).isString()
+                && REPLACE_ARRAY_CONTENT.equalsIgnoreCase(array.get(0).asString());
     }
 
     private boolean isInheritanceMechanismField(String fieldName) {
