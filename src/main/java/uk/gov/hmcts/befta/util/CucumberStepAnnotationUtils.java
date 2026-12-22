@@ -12,19 +12,21 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public final class CucumberStepAnnotationUtils {
 
     private static final Logger logger = LoggerFactory.getLogger(CucumberStepAnnotationUtils.class);
 
     private static final String [] SUFFIXES = {"", ",", "."};
+    private static final Pattern TRAILING_PUNCTUATION = Pattern.compile("[,.]$");
 
     private CucumberStepAnnotationUtils() {
     }
 
     public static void injectCommonSyntacticFlexibilitiesIntoStepDefinitions(Class<?> testClass) {
         try {
-            for (Method method : testClass.getMethods()) {
+            for (Method method : testClass.getDeclaredMethods()) {
                 for (Annotation annotation : method.getDeclaredAnnotations()) {
                     switch (annotation) {
                         case Given given -> replaceSingle(method, given, Given.class, Given.Givens.class);
@@ -71,10 +73,11 @@ public final class CucumberStepAnnotationUtils {
     private static <A extends Annotation> A[] createVariations(A annotation, Class<A> elementClass)
             throws ReflectiveOperationException {
         String value = (String) elementClass.getMethod("value").invoke(annotation);
+        String baseValue = TRAILING_PUNCTUATION.matcher(value).replaceFirst("");
         A[] variations = (A[]) Array.newInstance(elementClass, 3);
 
         for (int i = 0; i < SUFFIXES.length; i++) {
-            variations[i] = createElement(elementClass, value + SUFFIXES[i]);
+            variations[i] = createElement(elementClass, baseValue + SUFFIXES[i]);
         }
         return variations;
     }

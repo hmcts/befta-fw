@@ -267,6 +267,29 @@ public class CucumberStepAnnotationUtilsTest {
     }
 
     @Test
+    public void injectCommonSyntacticFlexibilitiesIntoStepDefinitions_shouldUseDeclaredMethodsLikeCucumber() { //NOSONAR
+        class DeclaredMethodWithComma {
+
+            @Given("a user with [{}],")
+            public DeclaredMethodWithComma givenWithComma() {
+                return this;
+            }
+
+        }
+
+        CucumberStepAnnotationUtils.injectCommonSyntacticFlexibilitiesIntoStepDefinitions(
+            DeclaredMethodWithComma.class);
+
+        Map<String, Map<String, List<String>>> annotationInfo =
+            readAnnotations(DeclaredMethodWithComma.class);
+        Map<String, List<String>> methodAnnotationInfo = annotationInfo.get("givenWithComma");
+
+        Assertions.assertEquals(Arrays.asList(
+            "a user with [{}]", "a user with [{}],", "a user with [{}]."),
+            methodAnnotationInfo.get(GIVEN));
+    }
+
+    @Test
     public void injectCommonSyntacticFlexibilitiesIntoStepDefinitions_shouldNotErrorWhenNoCucumberStepAnnotation() { //NOSONAR
         // ARRANGE
         class NoStepAnnotations {
@@ -303,7 +326,7 @@ public class CucumberStepAnnotationUtilsTest {
 
     private Map<String, Map<String, List<String>>> readAnnotations(Class<?> testClass) {  //NOSONAR
         Map<String, Map<String, List<String>>> classAnnotationInfo = new HashMap<>();
-        Method[] methods = testClass.getMethods();
+        Method[] methods = testClass.getDeclaredMethods();
 
         for (Method m : methods) {
             Map<String, List<String>> methodAnnotationInfo = new HashMap<>();
