@@ -1,14 +1,14 @@
 package uk.gov.hmcts.jsonstore;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static uk.gov.hmcts.common.CommonAssertions.applyCommonAssertionsOnBasicData;
 import static uk.gov.hmcts.common.CommonAssertions.applyCommonAssertionsOnExtendedData;
 import static uk.gov.hmcts.common.CommonAssertions.applyCommonAssertionsOnOverriddenData;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import java.io.File;
 import java.net.URL;
@@ -42,7 +42,7 @@ public class JsonFileStoreWithInheritanceTest {
         final JsonNode rootNode = fileStore.getRootNode();
         assertEquals(2, rootNode.size());
 
-        List<Object> ids = Arrays.asList(rootNode.get(0).get(ID_KEY).asText(), rootNode.get(1).get(ID_KEY).asText());
+        List<Object> ids = Arrays.asList(rootNode.get(0).get(ID_KEY).asString(), rootNode.get(1).get(ID_KEY).asString());
 
         assertTrue(ids.contains(FILE_IN_ROOT_ID));
         assertTrue(ids.contains(FILE_IN_SUBDIRECTORY_ID));

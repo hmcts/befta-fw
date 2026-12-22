@@ -3,7 +3,7 @@
  */
 package uk.gov.hmcts.befta.dse.ccd;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +37,8 @@ class CcdBeftaUtilsTest {
 
     @AfterEach
     void cleanup() {
+        new File(DEFAULT_DEFINITIONS_PATH_JSON + ".xlsx").delete();
+        FileUtils.deleteDirectory(tempFolder);
         excelFile = null;
         jsonFolder = null;
         tempFolder = null;

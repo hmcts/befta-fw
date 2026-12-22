@@ -6,8 +6,8 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -48,7 +48,7 @@ public class SheetWriter {
      * @param sheetArrayNode
      */
     private void createHeaderRow(Sheet sheet, ArrayNode sheetArrayNode) {
-        Iterator<String> headers = sheetArrayNode.get(0).fieldNames();
+        Iterator<String> headers = sheetArrayNode.get(0).propertyNames().iterator();
         ArrayList<String> keys = new ArrayList<>();
 
         int nextRow = sheet.getPhysicalNumberOfRows();
@@ -74,7 +74,7 @@ public class SheetWriter {
     private void writeRowToSheet(Sheet sheet, JsonNode jsonNodeRow) {
         int nextRow = sheet.getPhysicalNumberOfRows();
         Row row = sheet.createRow(nextRow);
-        Iterator<JsonNode> jsonNodeCellIterator = jsonNodeRow.elements();
+        Iterator<JsonNode> jsonNodeCellIterator = jsonNodeRow.iterator();
         int columnIndex = 0;
         while (jsonNodeCellIterator.hasNext()) {
             String column = getKeys().get(columnIndex);
@@ -85,7 +85,7 @@ public class SheetWriter {
             // todo if we change the read operations to read blank cells as null we will
             // need to handle the corresponding write filtering here
             case STRING:
-                String value = jsonCellObject.asText();
+                String value = jsonCellObject.asString();
                 if ((column.equals("LiveFrom") || column.equals("LiveTo")) && value.length() > 0) {
                     try {
                         Date dt = new SimpleDateFormat("dd/MM/yy").parse(value);
@@ -95,7 +95,7 @@ public class SheetWriter {
                         throw new RuntimeException(e);
                     }
                 } else if (value.length() > 0) {
-                    cell.setCellValue(jsonCellObject.asText());
+                    cell.setCellValue(jsonCellObject.asString());
                 }
                 break;
             case NUMBER:

@@ -1,8 +1,8 @@
 package uk.gov.hmcts.jsonstore;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 
 import java.io.File;
 
@@ -39,7 +39,7 @@ public class JsonFileStoreWithInheritance extends JsonStoreWithInheritance {
                 substore = buildObjectStoreInAFile(subfile);
 
             if (substore != null) {
-                String guid = substore.get(GUID).asText();
+                String guid = substore.get(GUID).asString();
                 validateGUID(guid);
                 if (substore.isArray()) {
                     for (int i = 0; i < substore.size(); i++)

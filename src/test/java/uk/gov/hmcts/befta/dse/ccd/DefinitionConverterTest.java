@@ -3,10 +3,11 @@
  */
 package uk.gov.hmcts.befta.dse.ccd;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junitpioneer.jupiter.SetEnvironmentVariable;
 
@@ -28,6 +29,15 @@ class DefinitionConverterTest {
             + "/definition_files";
     private static final String TEMPORARY_DEFINITION_FOLDER_JSON = TEMPORARY_DEFINITION_FOLDER + "/json";
     private static final String TEMPORARY_DEFINITION_FOLDER_EXCEL = TEMPORARY_DEFINITION_FOLDER + "/excel";
+
+    @AfterEach
+    void cleanup() {
+        FileUtils.deleteDirectory(TEMPORARY_DEFINITION_FOLDER);
+        FileUtils.deleteDirectory("temp_dir/DefinitionConverterTest");
+        new File("src/test/resources/uk/gov/hmcts/befta/dse/ccd/definitions/valid/CCD_CNP_27.xlsx").delete();
+        FileUtils.deleteDirectory(
+            "src/test/resources/uk/gov/hmcts/befta/dse/ccd/definitions/excel/AUTOTEST1");
+    }
 
 	/**
 	 * Test method for {@link uk.gov.hmcts.befta.dse.ccd.DefinitionConverter#main(java.lang.String[])}.

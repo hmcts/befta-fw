@@ -1,8 +1,5 @@
 package uk.gov.hmcts.befta.util;
 
-import org.apache.logging.log4j.util.Strings;
-import org.junit.AssumptionViolatedException;
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -21,6 +18,8 @@ import java.util.stream.Collectors;
 import io.cucumber.java.Scenario;
 import io.restassured.internal.util.IOUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.logging.log4j.util.Strings;
+import org.opentest4j.TestAbortedException;
 import uk.gov.hmcts.befta.exception.FunctionalTestException;
 import uk.gov.hmcts.befta.exception.JsonStoreCreationException;
 import uk.gov.hmcts.befta.featuretoggle.ScenarioFeatureToggleInfo;
@@ -90,7 +89,7 @@ public class BeftaUtils {
 
     public static void skipScenario(Scenario scenario, String reason) {
         defaultLog(scenario, reason);
-        throw new AssumptionViolatedException(reason);
+        throw new TestAbortedException(reason);
     }
 
     public static String getScenarioTag(Scenario scenario) {

@@ -27,6 +27,7 @@ Naming rule:
 | --- | --- | --- |
 | Released version | `<major>.<minor>.<patch>` | `9.2.2` |
 | PR or pre-release version | `<major>.<minor>.<patch>_BEFTA-<ticket>` | `9.2.2_BEFTA-1234` |
+| PR Snapshot | `<major>.<minor>.<patch>_BEFTA-<ticket>-SNAPSHOT#` | `9.2.2_BEFTA-1234-SNAPSHOT1` |
 | Release candidate version | `<major>.<minor>.<patch>-<suffix>` | `9.2.2-rc1` |
 
 Examples of valid values:
@@ -36,9 +37,9 @@ Examples of valid values:
 | `9.2.2` | `feature/my-branch` |
 | `9.2.2_BEFTA-1234` | `BEFTA-1234` |
 | `9.2.2-rc1` | `release 9.2.2` |
-|  | `9.2.2_hotfix` |
-|  | `9.2.2-feature1` |
-|  | `9.2.2_BEFTA1234` |
+| `9.2.2_CCD-1234` | `9.2.2_hotfix` |
+| `9.2.2_CME-1234` | `9.2.2-feature1` |
+| `9.2.2_CCD-1234-SNAPSHOT1` | `9.2.2_BEFTA1234` |
 
 If the value is invalid, the workflow fails early with an error before publishing anything.
 If the artifact version already exists in Azure Artifacts, the workflow also fails before publishing.
@@ -121,12 +122,45 @@ It provides the following functionalities and conveniences:
 ### 3.2) Software Requirements
 * Java SE Development Kit 21 (JDK 21)
 * Your Favourite IDE
-* Gradle 8.10+ (included as wrapper)
+* Gradle 9.9.1+ (included as wrapper)
 
 
 ### 3.3) Setting Up Environment
 1. Install JDK 21 or higher
 2. Install a command line terminal application
+
+#### 3.3b) Migrating to BEFTA 9.X.X to 10.X.X
+1. Update the BEFTA dependency to the required 10.x.x version.
+2. Ensure the build and execution environment uses JDK 21 or higher. Update the Gradle wrapper to Gradle 9.9.1 or higher if required.
+3. Align consumer dependencies with the 10.0.0 stack: 
+ - the Spring Boot 4.x line (only with a compatible Spring Cloud train)
+ - Jackson 3
+ - Rest Assured 6
+ - Cucumber 8
+ - JUnit 6 
+ Review custom integrations and build configuration for these major-version changes.
+4. Migrate Cucumber test launchers from the JUnit 4 style i.e.
+```
+@RunWith(Cucumber.class)
+@CucumberOptions(
+        plugin = "json:target/cucumber.json",
+        glue = "uk.gov.hmcts.befta.player",
+        features = { "classpath:features" },
+        tags = "not @Ignore"
+)
+```
+To a JUnit Platform suite using `@Suite`, `@IncludeEngines("cucumber")`, and `@SelectClasspathResource` (plus any required suite configuration annotations). Update the test engine and suite dependencies accordingly. i.e.
+```
+@Suite
+@IncludeEngines("cucumber")
+@SelectClasspathResource("features")
+@ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "uk.gov.hmcts.befta.player")
+@ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "json:target/cucumber.json")
+@ConfigurationParameter(key = FILTER_TAGS_PROPERTY_NAME, value = "not @Ignore")
+```
+5. Review any custom build tasks and launch configuration for compatibility with the updated Java and Gradle versions, then run the test suite.
+
+
 
 
 ### 3.4) Common Environment Variables
