@@ -7,6 +7,8 @@ import io.restassured.RestAssured;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import uk.gov.hmcts.befta.BeftaMain;
 import uk.gov.hmcts.befta.TestAutomationConfig;
 import uk.gov.hmcts.befta.TestAutomationConfig.ResponseHeaderCheckPolicy;
@@ -115,36 +117,27 @@ class DefaultBackEndFunctionalTestScenarioPlayerPollingTest {
         }
     }
 
-    @Test
-    void acceptsAStreamingResponseThatMatchesAfterTheWindowCloses() throws Exception {
+    @ParameterizedTest(name = "Streaming response matches after the retry window closes: {0}")
+    @ValueSource(booleans = {true, false})
+    void evaluatesStreamingResponseAfterTheRetryWindowCloses(boolean matches) throws Exception {
         var requests = new AtomicInteger();
         server.createContext("/poll", exchange -> {
             requests.incrementAndGet();
-            streamResponse(exchange, 200, "{\"ready\":true}");
+            streamResponse(exchange, matches ? 200 : 202, matches ? "{\"ready\":true}" : "{}");
         });
         prepareRequest("/poll", Map.of("ready", true));
 
-        player.pollTheOperationUntilExpected(OPERATION, PRODUCT, 1, "wait for indexing");
+        if (matches) {
+            player.pollTheOperationUntilExpected(OPERATION, PRODUCT, 1, "wait for indexing");
+            assertEquals(Map.of("ready", true), context.getTheResponse().getBody());
+        } else {
+            var failure = assertThrows(FunctionalTestException.class,
+                    () -> player.pollTheOperationUntilExpected(OPERATION, PRODUCT, 1, "wait for indexing"));
+            assertTrue(failure.getMessage().contains("1-second retry window"));
+            assertTrue(failure.getMessage().contains("Response code mismatch, expected: 200, actual: 202"));
+        }
 
         assertEquals(1, requests.get());
-        assertEquals(Map.of("ready", true), context.getTheResponse().getBody());
-    }
-
-    @Test
-    void doesNotRetryAResponseThatFailsComparisonAfterTheWindowCloses() throws Exception {
-        var requests = new AtomicInteger();
-        server.createContext("/poll", exchange -> {
-            requests.incrementAndGet();
-            streamResponse(exchange, 202, "{}");
-        });
-        prepareRequest("/poll", Map.of("ready", true));
-
-        var failure = assertThrows(FunctionalTestException.class,
-                () -> player.pollTheOperationUntilExpected(OPERATION, PRODUCT, 1, "wait for indexing"));
-
-        assertEquals(1, requests.get());
-        assertTrue(failure.getMessage().contains("1-second retry window"));
-        assertTrue(failure.getMessage().contains("Response code mismatch, expected: 200, actual: 202"));
     }
 
     @Test
@@ -237,10 +230,10 @@ class DefaultBackEndFunctionalTestScenarioPlayerPollingTest {
         testData.setRequest(new RequestData());
         testData.setExpectedResponse(expected);
         context.testData = testData;
-        context.setTheRequest(RestAssured.given());
         TestUtils.setFieldWithReflection(context,
                 BackEndFunctionalTestScenarioContext.class.getDeclaredField("dynamicValueInjector"),
                 new DynamicValueInjector(null, testData, context));
+        player.prepareARequestWithAppropriateValues();
     }
 
     private static void respond(HttpExchange exchange, int status, String body) throws IOException {

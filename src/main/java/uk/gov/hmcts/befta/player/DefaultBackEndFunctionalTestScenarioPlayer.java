@@ -466,9 +466,11 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     private void submitTheRequestToCallAnOperationOfAProduct(BackEndFunctionalTestScenarioContext scenarioContext,
             String operationName, String productName) throws IOException {
         HttpTestData testData = scenarioContext.getTestData();
-        RequestSpecification theRequest = requestForOperation(scenarioContext, testData, operationName, productName);
-        QueryableRequestSpecification queryableRequest = SpecificationQuerier.query(theRequest);
+        confirmOperation(testData, operationName, productName);
+        RequestSpecification theRequest = scenarioContext.getTheRequest();
         String uri = testData.getUri();
+        setBaseUriIfRelative(theRequest, uri);
+        QueryableRequestSpecification queryableRequest = SpecificationQuerier.query(theRequest);
 
         Retryable retryable = scenarioContext.getRetryConfiguration();
         Retryer<Response> retryer;
@@ -520,15 +522,8 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         }
 
         Response response = executeHttpRequestWithRetry(theRequest, testData.getMethod(), uri, retryer);
-        recordResponse(scenarioContext, queryableRequest, response);
-    }
-
-    private RequestSpecification requestForOperation(BackEndFunctionalTestScenarioContext scenarioContext,
-            HttpTestData testData, String operationName, String productName) {
-        confirmOperation(testData, operationName, productName);
-        RequestSpecification request = scenarioContext.getTheRequest();
-        setBaseUriIfRelative(request, testData.getUri());
-        return request;
+        ResponseData responseData = convertRestAssuredResponseToBeftaResponse(scenarioContext, response);
+        recordResponse(scenarioContext, queryableRequest, responseData);
     }
 
     private void confirmOperation(HttpTestData testData, String operationName, String productName) {
@@ -542,12 +537,6 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         if (!httpUriMatcher.find()) {
             request.baseUri(TestAutomationConfig.INSTANCE.getTestUrl());
         }
-    }
-
-    private void recordResponse(BackEndFunctionalTestScenarioContext scenarioContext,
-            QueryableRequestSpecification queryableRequest, Response response) throws IOException {
-        ResponseData responseData = convertRestAssuredResponseToBeftaResponse(scenarioContext, response);
-        recordResponse(scenarioContext, queryableRequest, responseData);
     }
 
     private void recordResponse(BackEndFunctionalTestScenarioContext scenarioContext,
