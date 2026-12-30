@@ -45,6 +45,12 @@ public interface BackEndFunctionalTestAutomationDSL {
                                                               String delayPosition) throws IOException, InterruptedException;
 
     // DSL Element:
+    // "it polls the [<some operation name>] operation of [<some application / api product name>]
+    // for up to [<retry window>] seconds [<reason for polling>]"
+    void pollTheOperationUntilExpected(String operationName, String productName, int retryWindowSeconds,
+                                       String reason) throws IOException, InterruptedException;
+
+    // DSL Element:
     // "a positive response is received"
     void verifyThatAPositiveResponseWasReceived();
 

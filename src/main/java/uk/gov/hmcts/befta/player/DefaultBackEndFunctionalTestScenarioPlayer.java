@@ -400,6 +400,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     /**
      * Replays the prepared request, so this step is only suitable for operations that are safe to repeat.
      */
+    @Override
     @When("it polls the [{}] operation of [{}] for up to [{int}] seconds [{}]")
     public void pollTheOperationUntilExpected(String operationName, String productName, int retryWindowSeconds,
                                                String reason) throws IOException, InterruptedException {
