@@ -42,11 +42,6 @@ public class DynamicValueInjector {
         injectValuesDetailsFromContextAfterApiCall();
     }
 
-    public void injectDataFromContextAfterPoll() {
-        injectDynamicValuesInto("expectedResponse.body", testData.getExpectedResponse().getBody(),
-                input -> processDynamicValuesIn(input, this::resolvePollingFormula));
-    }
-
     private void injectValuesDetailsFromContextBeforeApiCall() {
         RequestData requestData = testData.getRequest();
         testData.setUri((String) processDynamicValuesIn(testData.getUri()));
@@ -67,12 +62,11 @@ public class DynamicValueInjector {
             queryParams.forEach(
                     (key, value) -> queryParams.put(key, getDynamicValueFor("request.queryParams", key, value)));
         }
-        injectDynamicValuesInto("request.body", requestData.getBody(), this::processDynamicValuesIn);
+        injectDynamicValuesInto("request.body", requestData.getBody());
     }
 
     private void injectValuesDetailsFromContextAfterApiCall() {
-        injectDynamicValuesInto("expectedResponse.body", testData.getExpectedResponse().getBody(),
-                this::processDynamicValuesIn);
+        injectDynamicValuesInto("expectedResponse.body", testData.getExpectedResponse().getBody());
     }
 
     private Object getDynamicValueFor(String path, String key, Object value) {
@@ -101,10 +95,6 @@ public class DynamicValueInjector {
     }
 
     private Object processDynamicValuesIn(String input) {
-        return processDynamicValuesIn(input, formula -> calculateFormulaFromContext(scenarioContext, formula));
-    }
-
-    private Object processDynamicValuesIn(String input, Function<String, Object> resolveFormula) {
         if (input == null || input.equals(""))
             return input;
         StringBuffer output = new StringBuffer();
@@ -122,7 +112,7 @@ public class DynamicValueInjector {
                             "'${' is not matched with a '}' for " + input + " at position: " + pos + ".");
                 }
                 String formulaPart = input.substring(pos, closingAt + 1);
-                partValue = resolveFormula.apply(formulaPart);
+                partValue = calculateFormulaFromContext(scenarioContext, formulaPart);
                 jumpTo = closingAt + 1;
 
                 // special case when complete input is a dynamic formula
@@ -169,47 +159,47 @@ public class DynamicValueInjector {
     }
 
     @SuppressWarnings("unchecked")
-    private void injectDynamicValuesInto(String path, Map<String, Object> map, Function<String, Object> resolveValue) {
+    private void injectDynamicValuesInto(String path, Map<String, Object> map) {
         if (map == null) {
             return;
         }
         map.forEach((key, value) -> {
             if (value instanceof String) {
-                map.put(key, resolveValue.apply((String) value));
+                map.put(key, processDynamicValuesIn((String) value));
             } else if (value instanceof Map<?, ?>) {
-                injectDynamicValuesInto(path + "." + key, (Map<String, Object>) value, resolveValue);
+                injectDynamicValuesInto(path + "." + key, (Map<String, Object>) value);
             } else if (isArray(value)) {
                 ArrayList<Object> values = new ArrayList<>(Arrays.asList((Object[]) value));
-                injectDynamicValuesInto(path + "." + key, values, resolveValue);
+                injectDynamicValuesInto(path + "." + key, values);
                 map.put(key, values);
             } else if (value instanceof Iterable) {
                 ArrayList<Object> values = StreamSupport.stream(((Iterable<Object>) value).spliterator(), false)
                         .collect(Collectors.toCollection(ArrayList::new));
-                injectDynamicValuesInto(path + "." + key, values, resolveValue);
+                injectDynamicValuesInto(path + "." + key, values);
                 map.put(key, values);
             }
         });
     }
 
     @SuppressWarnings("unchecked")
-    private void injectDynamicValuesInto(String path, List<Object> objects, Function<String, Object> resolveValue) {
+    private void injectDynamicValuesInto(String path, List<Object> objects) {
         if (objects == null) {
             return;
         }
         for (int i = 0; i < objects.size(); i++) {
             Object value = objects.get(i);
             if (value instanceof String) {
-                objects.set(i, resolveValue.apply((String) value));
+                objects.set(i, processDynamicValuesIn((String) value));
             } else if (value instanceof Map<?, ?>) {
-                injectDynamicValuesInto(path + "[" + i + "]", (Map<String, Object>) value, resolveValue);
+                injectDynamicValuesInto(path + "[" + i + "]", (Map<String, Object>) value);
             } else if (isArray(value)) {
                 ArrayList<Object> values = new ArrayList<>(Arrays.asList((Object[]) value));
-                injectDynamicValuesInto(path + "[" + i + "]", values, resolveValue);
+                injectDynamicValuesInto(path + "[" + i + "]", values);
                 objects.set(i, values);
             } else if (value instanceof Iterable) {
                 ArrayList<Object> values = StreamSupport.stream(((Iterable<Object>) value).spliterator(), false)
                         .collect(Collectors.toCollection(ArrayList::new));
-                injectDynamicValuesInto(path + "[" + i + "]", values, resolveValue);
+                injectDynamicValuesInto(path + "[" + i + "]", values);
                 objects.set(i, values);
             }
         }
@@ -226,42 +216,6 @@ public class DynamicValueInjector {
             throw new FunctionalTestException("No processable field found in " + formula);
         }
         return calculateInContainer(container, fields, 1);
-    }
-
-    private Object resolvePollingFormula(String formula) {
-        int firstBodyField;
-        if (formula.startsWith("${[scenarioContext][testData][actualResponse][body][")) {
-            firstBodyField = 4;
-        } else if (formula.startsWith("${[scenarioContext][theResponse][body][")) {
-            firstBodyField = 3;
-        } else {
-            return calculateFormulaFromContext(scenarioContext, formula);
-        }
-
-        String[] fields = formula.substring(3).split("\\]\\[|\\]\\}");
-        Object value = scenarioContext.getTheResponse().getBody();
-        for (int i = firstBodyField; i < fields.length; i++) {
-            if (value instanceof Map<?, ?> map && map.containsKey(fields[i])) {
-                value = map.get(fields[i]);
-            } else if (value instanceof List<?> list) {
-                int index = Integer.parseInt(fields[i]);
-                if (index >= list.size()) {
-                    throw new MissingPollResponseDataException(formula);
-                }
-                value = list.get(index);
-            } else {
-                throw new MissingPollResponseDataException(formula);
-            }
-        }
-        return value;
-    }
-
-    public static final class MissingPollResponseDataException extends FunctionalTestException {
-        private static final long serialVersionUID = 1L;
-
-        private MissingPollResponseDataException(String formula) {
-            super("Polled response does not yet contain the value for " + formula);
-        }
     }
 
     @SuppressWarnings("unchecked")

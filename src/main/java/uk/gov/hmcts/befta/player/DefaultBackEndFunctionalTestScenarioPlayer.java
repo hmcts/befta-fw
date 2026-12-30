@@ -25,7 +25,6 @@ import io.restassured.specification.SpecificationQuerier;
 import org.apache.commons.collections4.map.HashedMap;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.http.NoHttpResponseException;
-import org.apache.http.conn.ConnectTimeoutException;
 import org.apache.http.impl.EnglishReasonPhraseCatalog;
 import org.aspectj.util.FileUtil;
 import org.junit.Assert;
@@ -49,7 +48,6 @@ import uk.gov.hmcts.befta.factory.BeftaScenarioContextFactory;
 import uk.gov.hmcts.befta.featuretoggle.FeatureToggleService;
 import uk.gov.hmcts.befta.featuretoggle.ScenarioFeatureToggleInfo;
 import uk.gov.hmcts.befta.util.BeftaUtils;
-import uk.gov.hmcts.befta.util.DynamicValueInjector.MissingPollResponseDataException;
 import uk.gov.hmcts.befta.util.EnvironmentVariableUtils;
 import uk.gov.hmcts.befta.util.JsonUtils;
 import uk.gov.hmcts.befta.util.MapVerificationResult;
@@ -62,7 +60,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.ConnectException;
 import java.net.SocketException;
-import java.net.SocketTimeoutException;
 import java.text.DecimalFormat;
 import java.util.List;
 import java.util.Map;
@@ -93,6 +90,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     private static final long DEFAULT_TRANSPORT_FAILURE_DELAY_MILLIS = 1000L;
     private static final long POLL_INTERVAL_MILLIS = 500;
     private static final ExecutorService POLLING_REQUESTS = Executors.newVirtualThreadPerTaskExecutor();
+    private static final Retryer<Response> SINGLE_SUBMISSION = RetryerBuilder.<Response>newBuilder().build();
 
     private Logger logger = LoggerFactory.getLogger(DefaultBackEndFunctionalTestScenarioPlayer.class);
 
@@ -419,26 +417,56 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         if (scenarioContext.getTheRequest() == null) {
             throw new FunctionalTestException("Prepare the request before polling " + operationName);
         }
+        ResponseData expectedTemplate = testData.getExpectedResponse();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
-        var poll = new ResponsePoll(testData, deadline);
-        var retryer = RetryerBuilder.<Boolean>newBuilder()
-                .retryIfResult(matches -> !matches)
-                .withStopStrategy(attempt -> System.nanoTime() >= deadline)
-                .withWaitStrategy(attempt -> Math.min(POLL_INTERVAL_MILLIS, Math.max(0,
-                        TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()))))
-                .build();
-        try {
-            retryer.call(poll::check);
-        } catch (RetryException deadlineReached) {
-            if (Thread.currentThread().isInterrupted()) {
-                throw new InterruptedException("Interrupted while polling " + operationName + " of " + productName);
+        int attempts = 0;
+        String lastMismatch = "no response received";
+        String deadlineDetail = "";
+        while (deadline - System.nanoTime() > 0) {
+            try {
+                attempts++;
+                submitPollingAttempt(testData, expectedTemplate, deadline);
+            } catch (TimeoutException timeout) {
+                deadlineDetail = " The final request exceeded the deadline.";
+                break;
             }
-            throw new FunctionalTestException("Timed out waiting up to " + timeoutSeconds + " seconds for "
-                    + operationName + " of " + productName + " (" + reason + ") after " + poll.attempts
-                    + " attempts. Last mismatch: " + poll.lastMismatch + poll.transportIssue);
+
+            try {
+                verifyThatTheResponseHasAllTheDetailsAsExpected(scenarioContext);
+                if (deadline - System.nanoTime() >= 0) {
+                    return;
+                }
+                deadlineDetail = " The final comparison exceeded the deadline.";
+                break;
+            } catch (AssertionError mismatch) {
+                lastMismatch = mismatch.getMessage();
+            }
+            long remaining = deadline - System.nanoTime();
+            if (remaining > 0) {
+                TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.MILLISECONDS.toNanos(POLL_INTERVAL_MILLIS), remaining));
+            }
+        }
+        throw new FunctionalTestException("Timed out waiting up to " + timeoutSeconds + " seconds for "
+                + operationName + " of " + productName + " (" + reason + ") after " + attempts
+                + " attempts. Last mismatch: " + lastMismatch + deadlineDetail);
+    }
+
+    private void submitPollingAttempt(HttpTestData testData, ResponseData expectedTemplate, long deadline)
+            throws IOException, InterruptedException, TimeoutException {
+        RequestSpecification request = buildRestAssuredRequestWith(testData);
+        setBaseUriIfRelative(request, testData.getUri());
+        QueryableRequestSpecification queryableRequest = SpecificationQuerier.query(request);
+        var attempt = POLLING_REQUESTS.submit(() -> sendBeforeDeadline(
+                request, queryableRequest, testData, expectedTemplate, deadline));
+        ResponseData response;
+        try {
+            response = attempt.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException | InterruptedException stopped) {
+            attempt.cancel(true);
+            throw stopped;
         } catch (ExecutionException failure) {
-            if (failure.getCause() instanceof InterruptedException interrupted) {
-                throw interrupted;
+            if (failure.getCause() instanceof TimeoutException timeout) {
+                throw timeout;
             }
             if (failure.getCause() instanceof IOException ioException) {
                 throw ioException;
@@ -446,86 +474,28 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
             if (failure.getCause() instanceof RuntimeException runtimeException) {
                 throw runtimeException;
             }
-            throw new FunctionalTestException("Could not poll " + operationName + " of " + productName,
-                    failure.getCause());
+            throw new FunctionalTestException("Could not submit " + testData.getUri(), failure.getCause());
         }
+        // Resolve the original fixture for this response using the normal submission path.
+        testData.setExpectedResponse(new ResponseData(expectedTemplate));
+        recordResponse(scenarioContext, queryableRequest, response);
     }
 
-    private final class ResponsePoll {
-        private final HttpTestData testData;
-        private final ResponseData expectedTemplate;
-        private final long deadline;
-        private int attempts;
-        private String lastMismatch = "no response received";
-        private String transportIssue = "";
-
-        private ResponsePoll(HttpTestData testData, long deadline) {
-            this.testData = testData;
-            this.expectedTemplate = testData.getExpectedResponse();
-            this.deadline = deadline;
+    private ResponseData sendBeforeDeadline(RequestSpecification request, QueryableRequestSpecification queryableRequest,
+            HttpTestData testData, ResponseData expectedResponse, long deadline) throws IOException, TimeoutException {
+        long remaining = deadline - System.nanoTime();
+        if (remaining <= 0) {
+            throw new TimeoutException();
         }
-
-        private boolean check() throws IOException, InterruptedException {
-            if (System.nanoTime() >= deadline) {
-                return false;
-            }
-            RequestSpecification request = buildRestAssuredRequestWith(testData);
-            setBaseUriIfRelative(request, testData.getUri());
-            QueryableRequestSpecification queryableRequest = SpecificationQuerier.query(request);
-            attempts++;
-            transportIssue = "";
-            var attempt = POLLING_REQUESTS.submit(() -> send(request, queryableRequest));
-            try {
-                ResponseData candidate = attempt.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
-                // Expressions can refer to this attempt's response, so resolve a fresh copy of the fixture.
-                testData.setExpectedResponse(new ResponseData(expectedTemplate));
-                storeResponse(scenarioContext, queryableRequest, candidate);
-                try {
-                    scenarioContext.injectDataFromContextAfterPoll();
-                    verifyThatTheResponseHasAllTheDetailsAsExpected(scenarioContext);
-                    return System.nanoTime() <= deadline;
-                } catch (AssertionError | MissingPollResponseDataException mismatch) {
-                    lastMismatch = mismatch.getMessage();
-                    return false;
-                }
-            } catch (TimeoutException timeout) {
-                attempt.cancel(true);
-                transportIssue = " The final request exceeded the deadline.";
-                return false;
-            } catch (ExecutionException failure) {
-                Throwable cause = failure.getCause();
-                if (cause instanceof TimeoutException) {
-                    transportIssue = " The final request exceeded the deadline.";
-                    return false;
-                }
-                if (isTransientTransportFailure(cause) || cause instanceof SocketTimeoutException
-                        || cause instanceof ConnectTimeoutException) {
-                    transportIssue = " The final request failed with " + cause.getClass().getSimpleName() + ".";
-                    return false;
-                }
-                throw new FunctionalTestException("Execution exception when polling " + testData.getUri(), cause);
-            } catch (InterruptedException interrupted) {
-                attempt.cancel(true);
-                throw interrupted;
-            }
-        }
-
-        private ResponseData send(RequestSpecification request, QueryableRequestSpecification queryableRequest)
-                throws IOException, TimeoutException {
-            long remaining = deadline - System.nanoTime();
-            if (remaining <= 0) {
-                throw new TimeoutException();
-            }
-            int timeoutMillis = (int) Math.min(Integer.MAX_VALUE,
-                    TimeUnit.NANOSECONDS.toMillis(remaining - 1) + 1);
-            var config = queryableRequest.getConfig();
-            request.config(config.httpClient(config.getHttpClientConfig()
-                    .setParam("http.connection.timeout", timeoutMillis)
-                    .setParam("http.socket.timeout", timeoutMillis)));
-            Response response = request.request(testData.getMethod(), testData.getUri());
-            // REST Assured may hand back a stream. Consume it before the worker returns.
-            return convertRestAssuredResponseToBeftaResponse(expectedTemplate, response, logger::debug);
-        }
+        int timeoutMillis = (int) Math.min(Integer.MAX_VALUE, TimeUnit.NANOSECONDS.toMillis(remaining - 1) + 1);
+        var config = queryableRequest.getConfig();
+        request.config(config.httpClient(config.getHttpClientConfig()
+                .setParam("http.connection.timeout", timeoutMillis)
+                .setParam("http.socket.timeout", timeoutMillis)));
+        Response response = executeHttpRequestWithRetry(request, testData.getMethod(), testData.getUri(),
+                SINGLE_SUBMISSION);
+        // REST Assured may hand back a stream. Consume it before the worker returns.
+        return convertRestAssuredResponseToBeftaResponse(expectedResponse, response, logger::debug);
     }
 
     @SuppressWarnings("UnstableApiUsage")
@@ -614,16 +584,16 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
             QueryableRequestSpecification queryableRequest, Response response) throws IOException {
         ResponseData responseData = convertRestAssuredResponseToBeftaResponse(
                 scenarioContext.getTestData().getExpectedResponse(), response, scenario::log);
-        storeResponse(scenarioContext, queryableRequest, responseData);
-        scenarioContext.injectDataFromContextAfterApiCall();
+        recordResponse(scenarioContext, queryableRequest, responseData);
     }
 
-    private void storeResponse(BackEndFunctionalTestScenarioContext scenarioContext,
+    private void recordResponse(BackEndFunctionalTestScenarioContext scenarioContext,
             QueryableRequestSpecification queryableRequest, ResponseData responseData) throws IOException {
         scenarioContext.getTestData().setActualResponse(responseData);
         scenarioContext.setTheResponse(responseData);
         scenario.log("Called: " + queryableRequest.getMethod() + " " + queryableRequest.getURI());
         scenario.log("Response:\n" + JsonUtils.getPrettyJsonFromObject(scenarioContext.getTheResponse()));
+        scenarioContext.injectDataFromContextAfterApiCall();
     }
 
     private Response executeHttpRequestWithRetry(RequestSpecification theRequest, String method, String uri,

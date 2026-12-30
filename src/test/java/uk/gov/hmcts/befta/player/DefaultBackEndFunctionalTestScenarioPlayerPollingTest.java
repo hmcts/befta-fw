@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.befta.BeftaMain;
 import uk.gov.hmcts.befta.TestAutomationConfig;
+import uk.gov.hmcts.befta.TestAutomationConfig.ResponseHeaderCheckPolicy;
 import uk.gov.hmcts.befta.data.HttpTestData;
 import uk.gov.hmcts.befta.data.RequestData;
 import uk.gov.hmcts.befta.data.ResponseData;
@@ -37,8 +38,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.spy;
 
 class DefaultBackEndFunctionalTestScenarioPlayerPollingTest {
 
@@ -54,7 +57,9 @@ class DefaultBackEndFunctionalTestScenarioPlayerPollingTest {
     @BeforeEach
     void startServer() throws IOException {
         originalConfig = BeftaMain.getConfig();
-        BeftaMain.setConfig(TestAutomationConfig.INSTANCE);
+        var config = spy(TestAutomationConfig.INSTANCE);
+        doReturn(ResponseHeaderCheckPolicy.IGNORE).when(config).getResponseHeaderCheckPolicy();
+        BeftaMain.setConfig(config);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.start();
     }
@@ -121,32 +126,30 @@ class DefaultBackEndFunctionalTestScenarioPlayerPollingTest {
     }
 
     @Test
-    void retriesWhenTheCandidateDoesNotYetContainTheReferencedItem() throws Exception {
+    void surfacesAFixtureResolutionFailureWithoutRetrying() throws Exception {
         var requests = new AtomicInteger();
         server.createContext("/poll", exchange -> respond(exchange, 200, requests.incrementAndGet() > 1
                 ? "{\"items\":[{\"id\":100},{\"id\":200}]}" : "{\"items\":[{\"id\":100}]}"));
         prepareRequest("/poll", Map.of("items", List.of(Map.of("id", 100),
                 Map.of("id", "${[scenarioContext][testData][actualResponse][body][items][1][id]}"))));
 
-        player.pollTheOperationUntilExpected(OPERATION, PRODUCT, 3, "wait for the second item");
-
-        assertEquals(2, requests.get());
-        assertEquals(List.of(Map.of("id", 100), Map.of("id", 200)), context.getTheResponse().getBody().get("items"));
-        player.verifyThatTheResponseHasAllTheDetailsAsExpected();
+        assertThrows(IndexOutOfBoundsException.class,
+                () -> player.pollTheOperationUntilExpected(OPERATION, PRODUCT, 3, "wait for the second item"));
+        assertEquals(1, requests.get());
     }
 
     @Test
-    void preservesAnInvalidFixtureExpression() throws Exception {
+    void surfacesAnInvalidResponseWithoutRetrying() throws Exception {
         var requests = new AtomicInteger();
         server.createContext("/poll", exchange -> {
             requests.incrementAndGet();
-            respond(exchange, 200, "{\"items\":[{\"id\":100}]}");
+            respond(exchange, 200, "{");
         });
-        prepareRequest("/poll", Map.of("items", List.of(
-                Map.of("id", "${[scenarioContext][theResponse][body][items][invalid][id]}"))));
+        prepareRequest("/poll", Map.of("ready", true));
 
-        assertThrows(NumberFormatException.class,
+        var failure = assertThrows(FunctionalTestException.class,
                 () -> player.pollTheOperationUntilExpected(OPERATION, PRODUCT, 3, "wait for indexing"));
+        assertEquals("Can't convert the body to JSON.", failure.getMessage());
         assertEquals(1, requests.get());
     }
 
@@ -173,8 +176,7 @@ class DefaultBackEndFunctionalTestScenarioPlayerPollingTest {
             thread.interrupt();
             thread.join(TimeUnit.SECONDS.toMillis(5));
         }
-        var interrupted = assertInstanceOf(InterruptedException.class, failure.get());
-        assertTrue(interrupted.getMessage().startsWith("Interrupted while polling"));
+        assertInstanceOf(InterruptedException.class, failure.get());
     }
 
     private void prepareRequest(String path, Map<String, Object> expectedBody) throws Exception {

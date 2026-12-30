@@ -1045,6 +1045,6 @@ And it polls the [Global Search] operation of [CCD Data Store] for up to [5] sec
 ```
 
 BEFTA sends the prepared request immediately, then retries after 500 milliseconds until the response matches the
-scenario's expected response fixture or the specified time expires. The first matching response is available to
-the usual response assertions. A timeout reports the last mismatch and the reason given in the step. Use the
-standard submission step for writes.
+scenario's expected response fixture or the specified time expires. Request and fixture resolution errors fail
+the step immediately. The first matching response is available to the usual response assertions. A timeout reports
+the last mismatch and the reason given in the step. Use the standard submission step for writes.
