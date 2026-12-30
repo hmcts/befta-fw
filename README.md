@@ -1049,6 +1049,7 @@ transient connection failure is retried after 500 milliseconds if another attemp
 by the step. For example, `[10] seconds` allows retries to start within ten seconds.
 
 Requests use the normal HTTP timeouts. An attempt that has already started can finish and match after the retry
-window closes, including while reading its response body. Other submission errors and fixture resolution errors
-fail the step immediately. If the window ends without a match, the failure includes the step's reason and the
-latest mismatch or transport failure. Use the standard submission step for writes.
+window closes, including while reading its response body. Socket and connection timeouts, other submission
+errors and fixture resolution errors fail the step immediately. If the window ends without a match, the failure
+includes the step's reason and the latest mismatch or transport failure. Use the standard submission step for
+writes.

@@ -25,7 +25,6 @@ import io.restassured.specification.SpecificationQuerier;
 import org.apache.commons.collections4.map.HashedMap;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.http.NoHttpResponseException;
-import org.apache.http.conn.ConnectTimeoutException;
 import org.apache.http.impl.EnglishReasonPhraseCatalog;
 import org.aspectj.util.FileUtil;
 import org.junit.Assert;
@@ -61,7 +60,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.ConnectException;
 import java.net.SocketException;
-import java.net.SocketTimeoutException;
 import java.text.DecimalFormat;
 import java.util.List;
 import java.util.Map;
@@ -435,7 +433,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
                 testData.setExpectedResponse(new ResponseData(expectedTemplate));
                 responseData = convertRestAssuredResponseToBeftaResponse(scenarioContext, response);
             } catch (IOException | RuntimeException failure) {
-                if (!isTransientTransportFailure(failure, true)) {
+                if (!isTransientTransportFailure(failure)) {
                     throw failure;
                 }
                 lastTransportFailure = getRootCauseSummary(failure);
@@ -581,10 +579,6 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
      * certificate failures are configuration problems and are not treated as transient.
      */
     boolean isTransientTransportFailure(Throwable exception) {
-        return isTransientTransportFailure(exception, false);
-    }
-
-    private boolean isTransientTransportFailure(Throwable exception, boolean retryTimeouts) {
         Throwable current = exception;
         while (current != null) {
             if (current instanceof SSLHandshakeException || current instanceof SSLPeerUnverifiedException) {
@@ -592,9 +586,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
             }
             if (current instanceof SSLException
                     || current instanceof SocketException
-                    || current instanceof NoHttpResponseException
-                    || (retryTimeouts && (current instanceof SocketTimeoutException
-                            || current instanceof ConnectTimeoutException))) {
+                    || current instanceof NoHttpResponseException) {
                 return true;
             }
             current = current.getCause();

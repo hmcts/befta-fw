@@ -4,10 +4,12 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.cucumber.java.Scenario;
 import io.restassured.RestAssured;
+import org.apache.http.conn.ConnectTimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import uk.gov.hmcts.befta.BeftaMain;
 import uk.gov.hmcts.befta.TestAutomationConfig;
@@ -24,6 +26,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,6 +40,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.startsWith;
@@ -115,6 +119,32 @@ class DefaultBackEndFunctionalTestScenarioPlayerPollingTest {
         } finally {
             RestAssured.replaceFiltersWith(originalFilters);
         }
+    }
+
+    @ParameterizedTest
+    @MethodSource("transportTimeouts")
+    void propagatesTransportTimeoutWithoutRetrying(IOException timeout) throws Exception {
+        var attempts = new AtomicInteger();
+        var originalFilters = List.copyOf(RestAssured.filters());
+        try {
+            RestAssured.filters((request, response, filter) -> {
+                attempts.incrementAndGet();
+                throw new UncheckedIOException(timeout);
+            });
+            prepareRequest("/poll", Map.of("ready", true));
+
+            var failure = assertThrows(FunctionalTestException.class,
+                    () -> player.pollTheOperationUntilExpected(OPERATION, PRODUCT, 3, "wait for indexing"));
+
+            assertSame(timeout, failure.getCause().getCause().getCause());
+            assertEquals(1, attempts.get());
+        } finally {
+            RestAssured.replaceFiltersWith(originalFilters);
+        }
+    }
+
+    private static List<IOException> transportTimeouts() {
+        return List.of(new SocketTimeoutException("Read timed out"), new ConnectTimeoutException("Connect timed out"));
     }
 
     @ParameterizedTest(name = "Streaming response matches after the retry window closes: {0}")
