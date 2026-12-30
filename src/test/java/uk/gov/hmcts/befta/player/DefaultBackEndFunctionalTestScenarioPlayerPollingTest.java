@@ -19,7 +19,9 @@ import uk.gov.hmcts.befta.util.DynamicValueInjector;
 import uk.gov.hmcts.common.TestUtils;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
+import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -86,6 +88,32 @@ class DefaultBackEndFunctionalTestScenarioPlayerPollingTest {
 
         assertEquals(List.of("limit=10", "limit=10"), new ArrayList<>(queries));
         assertEquals(Map.of("ready", true), context.getTheResponse().getBody());
+    }
+
+    @Test
+    void retriesAMismatchAndAConnectionResetInThePollingLoop() throws Exception {
+        var requests = new AtomicInteger();
+        var attempts = new AtomicInteger();
+        server.createContext("/poll", exchange -> respond(exchange, 200,
+                requests.incrementAndGet() > 1 ? "{\"ready\":true}" : "{\"ready\":false}"));
+        var originalFilters = List.copyOf(RestAssured.filters());
+        try {
+            RestAssured.filters((request, response, filter) -> {
+                if (attempts.incrementAndGet() == 2) {
+                    throw new UncheckedIOException(new SocketException("Connection reset"));
+                }
+                return filter.next(request, response);
+            });
+            prepareRequest("/poll", Map.of("ready", true));
+
+            player.pollTheOperationUntilExpected(OPERATION, PRODUCT, 5, "wait for indexing");
+
+            assertEquals(3, attempts.get());
+            assertEquals(2, requests.get());
+            assertEquals(Map.of("ready", true), context.getTheResponse().getBody());
+        } finally {
+            RestAssured.replaceFiltersWith(originalFilters);
+        }
     }
 
     @Test

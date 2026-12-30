@@ -25,6 +25,7 @@ import io.restassured.specification.SpecificationQuerier;
 import org.apache.commons.collections4.map.HashedMap;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.http.NoHttpResponseException;
+import org.apache.http.conn.ConnectTimeoutException;
 import org.apache.http.impl.EnglishReasonPhraseCatalog;
 import org.aspectj.util.FileUtil;
 import org.junit.Assert;
@@ -60,6 +61,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.ConnectException;
 import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.text.DecimalFormat;
 import java.util.List;
 import java.util.Map;
@@ -421,25 +423,36 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
         int attempts = 0;
         String lastMismatch = "no response received";
+        String lastTransportFailure = null;
         String deadlineDetail = "";
         while (deadline - System.nanoTime() > 0) {
             try {
                 attempts++;
                 submitPollingAttempt(testData, expectedTemplate, deadline);
+                try {
+                    verifyThatTheResponseHasAllTheDetailsAsExpected(scenarioContext);
+                    if (deadline - System.nanoTime() >= 0) {
+                        return;
+                    }
+                    deadlineDetail = " The final comparison exceeded the deadline.";
+                    break;
+                } catch (AssertionError mismatch) {
+                    lastMismatch = mismatch.getMessage();
+                }
             } catch (TimeoutException timeout) {
                 deadlineDetail = " The final request exceeded the deadline.";
                 break;
-            }
-
-            try {
-                verifyThatTheResponseHasAllTheDetailsAsExpected(scenarioContext);
-                if (deadline - System.nanoTime() >= 0) {
-                    return;
+            } catch (ExecutionException failure) {
+                Throwable cause = failure.getCause();
+                if (isTransientTransportFailure(cause, true)) {
+                    lastTransportFailure = getRootCauseSummary(cause);
+                } else if (cause instanceof IOException ioException) {
+                    throw ioException;
+                } else if (cause instanceof RuntimeException runtimeException) {
+                    throw runtimeException;
+                } else {
+                    throw new FunctionalTestException("Could not submit " + testData.getUri(), cause);
                 }
-                deadlineDetail = " The final comparison exceeded the deadline.";
-                break;
-            } catch (AssertionError mismatch) {
-                lastMismatch = mismatch.getMessage();
             }
             long remaining = deadline - System.nanoTime();
             if (remaining > 0) {
@@ -448,11 +461,13 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         }
         throw new FunctionalTestException("Timed out waiting up to " + timeoutSeconds + " seconds for "
                 + operationName + " of " + productName + " (" + reason + ") after " + attempts
-                + " attempts. Last mismatch: " + lastMismatch + deadlineDetail);
+                + " attempts. Last mismatch: " + lastMismatch
+                + (lastTransportFailure == null ? "" : " Last transport failure: " + lastTransportFailure + ".")
+                + deadlineDetail);
     }
 
     private void submitPollingAttempt(HttpTestData testData, ResponseData expectedTemplate, long deadline)
-            throws IOException, InterruptedException, TimeoutException {
+            throws IOException, InterruptedException, TimeoutException, ExecutionException {
         RequestSpecification request = buildRestAssuredRequestWith(testData);
         setBaseUriIfRelative(request, testData.getUri());
         QueryableRequestSpecification queryableRequest = SpecificationQuerier.query(request);
@@ -468,13 +483,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
             if (failure.getCause() instanceof TimeoutException timeout) {
                 throw timeout;
             }
-            if (failure.getCause() instanceof IOException ioException) {
-                throw ioException;
-            }
-            if (failure.getCause() instanceof RuntimeException runtimeException) {
-                throw runtimeException;
-            }
-            throw new FunctionalTestException("Could not submit " + testData.getUri(), failure.getCause());
+            throw failure;
         }
         // Resolve the original fixture for this response using the normal submission path.
         testData.setExpectedResponse(new ResponseData(expectedTemplate));
@@ -629,6 +638,10 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
      * certificate failures are configuration problems and are not treated as transient.
      */
     boolean isTransientTransportFailure(Throwable exception) {
+        return isTransientTransportFailure(exception, false);
+    }
+
+    private boolean isTransientTransportFailure(Throwable exception, boolean retryTimeouts) {
         Throwable current = exception;
         while (current != null) {
             if (current instanceof SSLHandshakeException || current instanceof SSLPeerUnverifiedException) {
@@ -636,7 +649,9 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
             }
             if (current instanceof SSLException
                     || current instanceof SocketException
-                    || current instanceof NoHttpResponseException) {
+                    || current instanceof NoHttpResponseException
+                    || (retryTimeouts && (current instanceof SocketTimeoutException
+                            || current instanceof ConnectTimeoutException))) {
                 return true;
             }
             current = current.getCause();

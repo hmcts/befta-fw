@@ -1044,7 +1044,7 @@ Use this step after preparing a request for an operation that is safe to repeat.
 And it polls the [Global Search] operation of [CCD Data Store] for up to [5] seconds [to allow for Logstash indexing]
 ```
 
-BEFTA sends the prepared request immediately, then retries after 500 milliseconds until the response matches the
-scenario's expected response fixture or the specified time expires. Request and fixture resolution errors fail
-the step immediately. The first matching response is available to the usual response assertions. A timeout reports
-the last mismatch and the reason given in the step. Use the standard submission step for writes.
+BEFTA sends the prepared request immediately. A response mismatch or transient connection failure triggers another
+attempt after 500 milliseconds within the same deadline. Other submission errors and fixture resolution errors fail
+the step immediately. The first matching response is available to the usual response assertions. A timeout includes
+the step's reason and the latest mismatch or transport failure. Use the standard submission step for writes.
