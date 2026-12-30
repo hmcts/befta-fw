@@ -85,7 +85,6 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     private static final int DEFAULT_TRANSPORT_FAILURE_MAX_ATTEMPTS = 3;
     private static final long DEFAULT_TRANSPORT_FAILURE_DELAY_MILLIS = 1000L;
     private static final long POLL_INTERVAL_MILLIS = 500;
-    private static final Retryer<Response> SINGLE_SUBMISSION = RetryerBuilder.<Response>newBuilder().build();
 
     private Logger logger = LoggerFactory.getLogger(DefaultBackEndFunctionalTestScenarioPlayer.class);
 
@@ -413,6 +412,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
             throw new FunctionalTestException("Prepare the request before polling " + operationName);
         }
         ResponseData expectedTemplate = testData.getExpectedResponse();
+        Retryer<Response> singleSubmission = RetryerBuilder.<Response>newBuilder().build();
         long retryUntil = System.nanoTime() + TimeUnit.SECONDS.toNanos(retryWindowSeconds);
         int attempts = 0;
         String lastMismatch = "no response received";
@@ -428,7 +428,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
             attempts++;
             try {
                 Response response = executeHttpRequestWithRetry(request, testData.getMethod(), testData.getUri(),
-                        SINGLE_SUBMISSION);
+                        singleSubmission);
                 // Resolve the original fixture for this response using the normal submission path.
                 testData.setExpectedResponse(new ResponseData(expectedTemplate));
                 responseData = convertRestAssuredResponseToBeftaResponse(scenarioContext, response);
