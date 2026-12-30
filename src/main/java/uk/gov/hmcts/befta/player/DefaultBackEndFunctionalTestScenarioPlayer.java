@@ -84,6 +84,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     static final String BEFTA_RETRY_TRANSPORT_FAILURE_DELAY = "BEFTA_RETRY_TRANSPORT_FAILURE_DELAY";
     private static final int DEFAULT_TRANSPORT_FAILURE_MAX_ATTEMPTS = 3;
     private static final long DEFAULT_TRANSPORT_FAILURE_DELAY_MILLIS = 1000L;
+    private static final long POLL_INTERVAL_MILLIS = 500;
 
     private Logger logger = LoggerFactory.getLogger(DefaultBackEndFunctionalTestScenarioPlayer.class);
 
@@ -396,25 +397,79 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         }
     }
 
+    /**
+     * Replays the prepared request, so this step is only suitable for operations that are safe to repeat.
+     */
+    @Override
+    @When("it polls the [{}] operation of [{}] for up to [{int}] seconds [{}]")
+    public void pollTheOperationUntilExpected(String operationName, String productName, int retryWindowSeconds,
+                                               String reason) throws IOException, InterruptedException {
+        if (retryWindowSeconds <= 0) {
+            throw new IllegalArgumentException("Expected response polling requires a positive retry window");
+        }
+        HttpTestData testData = scenarioContext.getTestData();
+        confirmOperation(testData, operationName, productName);
+        if (scenarioContext.getTheRequest() == null) {
+            throw new FunctionalTestException("Prepare the request before polling " + operationName);
+        }
+        ResponseData expectedTemplate = testData.getExpectedResponse();
+        Retryer<Response> singleSubmission = RetryerBuilder.<Response>newBuilder().build();
+        long retryUntil = System.nanoTime() + TimeUnit.SECONDS.toNanos(retryWindowSeconds);
+        int attempts = 0;
+        String lastMismatch = "no response received";
+        String lastTransportFailure = null;
+        do {
+            RequestSpecification request = buildRestAssuredRequestWith(testData);
+            setBaseUriIfRelative(request, testData.getUri());
+            QueryableRequestSpecification queryableRequest = SpecificationQuerier.query(request);
+            if (attempts > 0 && retryUntil - System.nanoTime() <= 0) {
+                break;
+            }
+            ResponseData responseData = null;
+            attempts++;
+            try {
+                Response response = executeHttpRequestWithRetry(request, testData.getMethod(), testData.getUri(),
+                        singleSubmission);
+                // Resolve the original fixture for this response using the normal submission path.
+                testData.setExpectedResponse(new ResponseData(expectedTemplate));
+                responseData = convertRestAssuredResponseToBeftaResponse(scenarioContext, response);
+            } catch (IOException | RuntimeException failure) {
+                if (!isTransientTransportFailure(failure)) {
+                    throw failure;
+                }
+                lastTransportFailure = getRootCauseSummary(failure);
+            }
+
+            if (responseData != null) {
+                recordResponse(scenarioContext, queryableRequest, responseData);
+                try {
+                    verifyThatTheResponseHasAllTheDetailsAsExpected(scenarioContext);
+                    return;
+                } catch (AssertionError mismatch) {
+                    lastMismatch = mismatch.getMessage();
+                }
+            }
+            if (retryUntil - System.nanoTime() <= TimeUnit.MILLISECONDS.toNanos(POLL_INTERVAL_MILLIS)) {
+                break;
+            }
+            TimeUnit.MILLISECONDS.sleep(POLL_INTERVAL_MILLIS);
+        } while (retryUntil - System.nanoTime() > 0);
+        throw new FunctionalTestException("No matching response within the " + retryWindowSeconds
+                + "-second retry window for "
+                + operationName + " of " + productName + " (" + reason + ") after " + attempts
+                + " attempts. Last mismatch: " + lastMismatch
+                + (lastTransportFailure == null ? "" : " Last transport failure: " + lastTransportFailure + "."));
+    }
+
     @SuppressWarnings("UnstableApiUsage")
     private void submitTheRequestToCallAnOperationOfAProduct(BackEndFunctionalTestScenarioContext scenarioContext,
             String operationName, String productName) throws IOException {
-        boolean isCorrectOperation = scenarioContext.getTestData().meetsOperationOfProduct(productName, operationName);
-        if (!isCorrectOperation) {
-            throw new UnconfirmedApiCallException(productName, operationName);
-        }
-
-        RequestSpecification theRequest = scenarioContext.getTheRequest();
-        QueryableRequestSpecification queryableRequest = SpecificationQuerier.query(theRequest);
-
         HttpTestData testData = scenarioContext.getTestData();
+        confirmOperation(testData, operationName, productName);
+        RequestSpecification theRequest = scenarioContext.getTheRequest();
         String uri = testData.getUri();
-
-        // set `baseUri` if testData URI is only a partial URL
-        Matcher httpUriMatcher = Pattern.compile(HTTP_S_REGEX).matcher(uri.trim().toLowerCase());
-        if (!httpUriMatcher.find()) {
-            theRequest.baseUri(TestAutomationConfig.INSTANCE.getTestUrl());
-        }
+        setBaseUriIfRelative(theRequest, uri);
+        QueryableRequestSpecification queryableRequest = SpecificationQuerier.query(theRequest);
 
         Retryable retryable = scenarioContext.getRetryConfiguration();
         Retryer<Response> retryer;
@@ -467,6 +522,24 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
 
         Response response = executeHttpRequestWithRetry(theRequest, testData.getMethod(), uri, retryer);
         ResponseData responseData = convertRestAssuredResponseToBeftaResponse(scenarioContext, response);
+        recordResponse(scenarioContext, queryableRequest, responseData);
+    }
+
+    private void confirmOperation(HttpTestData testData, String operationName, String productName) {
+        if (!testData.meetsOperationOfProduct(productName, operationName)) {
+            throw new UnconfirmedApiCallException(productName, operationName);
+        }
+    }
+
+    private void setBaseUriIfRelative(RequestSpecification request, String uri) {
+        Matcher httpUriMatcher = Pattern.compile(HTTP_S_REGEX).matcher(uri.trim().toLowerCase());
+        if (!httpUriMatcher.find()) {
+            request.baseUri(TestAutomationConfig.INSTANCE.getTestUrl());
+        }
+    }
+
+    private void recordResponse(BackEndFunctionalTestScenarioContext scenarioContext,
+            QueryableRequestSpecification queryableRequest, ResponseData responseData) throws IOException {
         scenarioContext.getTestData().setActualResponse(responseData);
         scenarioContext.setTheResponse(responseData);
         scenario.log("Called: " + queryableRequest.getMethod() + " " + queryableRequest.getURI());
