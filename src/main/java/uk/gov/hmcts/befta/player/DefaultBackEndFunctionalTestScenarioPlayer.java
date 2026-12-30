@@ -69,12 +69,8 @@ import java.util.Map.Entry;
 import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLException;
@@ -91,7 +87,6 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     private static final int DEFAULT_TRANSPORT_FAILURE_MAX_ATTEMPTS = 3;
     private static final long DEFAULT_TRANSPORT_FAILURE_DELAY_MILLIS = 1000L;
     private static final long POLL_INTERVAL_MILLIS = 500;
-    private static final ExecutorService POLLING_REQUESTS = Executors.newVirtualThreadPerTaskExecutor();
     private static final Retryer<Response> SINGLE_SUBMISSION = RetryerBuilder.<Response>newBuilder().build();
 
     private Logger logger = LoggerFactory.getLogger(DefaultBackEndFunctionalTestScenarioPlayer.class);
@@ -409,10 +404,10 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
      * Replays the prepared request, so this step is only suitable for operations that are safe to repeat.
      */
     @When("it polls the [{}] operation of [{}] for up to [{int}] seconds [{}]")
-    public void pollTheOperationUntilExpected(String operationName, String productName, int timeoutSeconds,
+    public void pollTheOperationUntilExpected(String operationName, String productName, int retryWindowSeconds,
                                                String reason) throws IOException, InterruptedException {
-        if (timeoutSeconds <= 0) {
-            throw new IllegalArgumentException("Expected response polling requires a positive timeout");
+        if (retryWindowSeconds <= 0) {
+            throw new IllegalArgumentException("Expected response polling requires a positive retry window");
         }
         HttpTestData testData = scenarioContext.getTestData();
         confirmOperation(testData, operationName, productName);
@@ -420,91 +415,51 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
             throw new FunctionalTestException("Prepare the request before polling " + operationName);
         }
         ResponseData expectedTemplate = testData.getExpectedResponse();
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
+        long retryUntil = System.nanoTime() + TimeUnit.SECONDS.toNanos(retryWindowSeconds);
         int attempts = 0;
         String lastMismatch = "no response received";
         String lastTransportFailure = null;
-        String deadlineDetail = "";
-        while (deadline - System.nanoTime() > 0) {
+        do {
+            RequestSpecification request = buildRestAssuredRequestWith(testData);
+            setBaseUriIfRelative(request, testData.getUri());
+            QueryableRequestSpecification queryableRequest = SpecificationQuerier.query(request);
+            if (attempts > 0 && retryUntil - System.nanoTime() <= 0) {
+                break;
+            }
+            ResponseData responseData = null;
+            attempts++;
             try {
-                attempts++;
-                submitPollingAttempt(testData, expectedTemplate, deadline);
+                Response response = executeHttpRequestWithRetry(request, testData.getMethod(), testData.getUri(),
+                        SINGLE_SUBMISSION);
+                // Resolve the original fixture for this response using the normal submission path.
+                testData.setExpectedResponse(new ResponseData(expectedTemplate));
+                responseData = convertRestAssuredResponseToBeftaResponse(scenarioContext, response);
+            } catch (IOException | RuntimeException failure) {
+                if (!isTransientTransportFailure(failure, true)) {
+                    throw failure;
+                }
+                lastTransportFailure = getRootCauseSummary(failure);
+            }
+
+            if (responseData != null) {
+                recordResponse(scenarioContext, queryableRequest, responseData);
                 try {
                     verifyThatTheResponseHasAllTheDetailsAsExpected(scenarioContext);
-                    if (deadline - System.nanoTime() >= 0) {
-                        return;
-                    }
-                    deadlineDetail = " The final comparison exceeded the deadline.";
-                    break;
+                    return;
                 } catch (AssertionError mismatch) {
                     lastMismatch = mismatch.getMessage();
                 }
-            } catch (TimeoutException timeout) {
-                deadlineDetail = " The final request exceeded the deadline.";
+            }
+            if (retryUntil - System.nanoTime() <= TimeUnit.MILLISECONDS.toNanos(POLL_INTERVAL_MILLIS)) {
                 break;
-            } catch (ExecutionException failure) {
-                Throwable cause = failure.getCause();
-                if (isTransientTransportFailure(cause, true)) {
-                    lastTransportFailure = getRootCauseSummary(cause);
-                } else if (cause instanceof IOException ioException) {
-                    throw ioException;
-                } else if (cause instanceof RuntimeException runtimeException) {
-                    throw runtimeException;
-                } else {
-                    throw new FunctionalTestException("Could not submit " + testData.getUri(), cause);
-                }
             }
-            long remaining = deadline - System.nanoTime();
-            if (remaining > 0) {
-                TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.MILLISECONDS.toNanos(POLL_INTERVAL_MILLIS), remaining));
-            }
-        }
-        throw new FunctionalTestException("Timed out waiting up to " + timeoutSeconds + " seconds for "
+            TimeUnit.MILLISECONDS.sleep(POLL_INTERVAL_MILLIS);
+        } while (retryUntil - System.nanoTime() > 0);
+        throw new FunctionalTestException("No matching response within the " + retryWindowSeconds
+                + "-second retry window for "
                 + operationName + " of " + productName + " (" + reason + ") after " + attempts
                 + " attempts. Last mismatch: " + lastMismatch
-                + (lastTransportFailure == null ? "" : " Last transport failure: " + lastTransportFailure + ".")
-                + deadlineDetail);
-    }
-
-    private void submitPollingAttempt(HttpTestData testData, ResponseData expectedTemplate, long deadline)
-            throws IOException, InterruptedException, TimeoutException, ExecutionException {
-        RequestSpecification request = buildRestAssuredRequestWith(testData);
-        setBaseUriIfRelative(request, testData.getUri());
-        QueryableRequestSpecification queryableRequest = SpecificationQuerier.query(request);
-        var attempt = POLLING_REQUESTS.submit(() -> sendBeforeDeadline(
-                request, queryableRequest, testData, expectedTemplate, deadline));
-        ResponseData response;
-        try {
-            response = attempt.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
-        } catch (TimeoutException | InterruptedException stopped) {
-            attempt.cancel(true);
-            throw stopped;
-        } catch (ExecutionException failure) {
-            if (failure.getCause() instanceof TimeoutException timeout) {
-                throw timeout;
-            }
-            throw failure;
-        }
-        // Resolve the original fixture for this response using the normal submission path.
-        testData.setExpectedResponse(new ResponseData(expectedTemplate));
-        recordResponse(scenarioContext, queryableRequest, response);
-    }
-
-    private ResponseData sendBeforeDeadline(RequestSpecification request, QueryableRequestSpecification queryableRequest,
-            HttpTestData testData, ResponseData expectedResponse, long deadline) throws IOException, TimeoutException {
-        long remaining = deadline - System.nanoTime();
-        if (remaining <= 0) {
-            throw new TimeoutException();
-        }
-        int timeoutMillis = (int) Math.min(Integer.MAX_VALUE, TimeUnit.NANOSECONDS.toMillis(remaining - 1) + 1);
-        var config = queryableRequest.getConfig();
-        request.config(config.httpClient(config.getHttpClientConfig()
-                .setParam("http.connection.timeout", timeoutMillis)
-                .setParam("http.socket.timeout", timeoutMillis)));
-        Response response = executeHttpRequestWithRetry(request, testData.getMethod(), testData.getUri(),
-                SINGLE_SUBMISSION);
-        // REST Assured may hand back a stream. Consume it before the worker returns.
-        return convertRestAssuredResponseToBeftaResponse(expectedResponse, response, logger::debug);
+                + (lastTransportFailure == null ? "" : " Last transport failure: " + lastTransportFailure + "."));
     }
 
     @SuppressWarnings("UnstableApiUsage")
@@ -591,8 +546,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
 
     private void recordResponse(BackEndFunctionalTestScenarioContext scenarioContext,
             QueryableRequestSpecification queryableRequest, Response response) throws IOException {
-        ResponseData responseData = convertRestAssuredResponseToBeftaResponse(
-                scenarioContext.getTestData().getExpectedResponse(), response, scenario::log);
+        ResponseData responseData = convertRestAssuredResponseToBeftaResponse(scenarioContext, response);
         recordResponse(scenarioContext, queryableRequest, responseData);
     }
 
@@ -696,8 +650,8 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         return rootCause.getClass().getName() + ": " + rootCause.getMessage();
     }
 
-    private ResponseData convertRestAssuredResponseToBeftaResponse(ResponseData expectedResponse,
-            Response response, Consumer<String> log) throws IOException {
+    private ResponseData convertRestAssuredResponseToBeftaResponse(BackEndFunctionalTestScenarioContext scenarioContext,
+            Response response) throws IOException {
         Map<String, Object> responseHeaders = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         response.getHeaders().forEach(header -> responseHeaders.put(header.getName(), header.getValue()));
         ResponseData responseData = new ResponseData();
@@ -708,24 +662,23 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
 
         String jsonForBody;
         Map<String, Object> wrappedInMap = null;
-        if (shouldTreatBodyAsAFile(expectedResponse)) {
+        if (shouldTreatBodyAsAFile(scenarioContext.getTestData().getExpectedResponse())) {
             jsonForBody = getFileInMapJson(response);
         } else {
             jsonForBody = response.getBody() == null ? null : response.getBody().asString();
             if (jsonForBody != null && !jsonForBody.isEmpty()) {
-                wrappedInMap = wrapInMapIfNecessary(jsonForBody, response.getContentType(), log);
+                wrappedInMap = wrapInMapIfNecessary(jsonForBody, response.getContentType());
             }
         }
 
-        Map<String, Object> mapForBody = getMapForBodyFrom(wrappedInMap, jsonForBody, log);
+        Map<String, Object> mapForBody = getMapForBodyFrom(wrappedInMap, jsonForBody);
         responseData.setBody(mapForBody);
 
         return responseData;
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> getMapForBodyFrom(Map<String, Object> wrappedInMap, String jsonForBody,
-            Consumer<String> log) {
+    private Map<String, Object> getMapForBodyFrom(Map<String, Object> wrappedInMap, String jsonForBody) {
         if (wrappedInMap != null)
             return wrappedInMap;
         if (jsonForBody == null || jsonForBody.isEmpty())
@@ -733,7 +686,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
         try {
             return JsonUtils.readObjectFromJsonText(jsonForBody, Map.class);
         } catch (Exception e) {
-            log.accept("Can't convert the body to JSON: \n" + jsonForBody);
+            scenario.log("Can't convert the body to JSON: \n" + jsonForBody);
             throw new FunctionalTestException("Can't convert the body to JSON.", e);
         }
     }
@@ -748,8 +701,11 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
             return null;
         }
         File tempFile = new File("__download__" + System.currentTimeMillis());
-        try (inputStream; FileOutputStream outputStream = new FileOutputStream(tempFile)) {
+        try {
+            tempFile.createNewFile();
+            FileOutputStream outputStream = new FileOutputStream(tempFile);
             FileUtil.copyStream(inputStream, outputStream);
+            outputStream.close();
             FileInBody fib = new FileInBody("file");
             fib.setSize("" + tempFile.length());
             fib.setContentHash("hash");
@@ -763,7 +719,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> wrapInMapIfNecessary(String apiResponse, String contentType, Consumer<String> log) {
+    private Map<String, Object> wrapInMapIfNecessary(String apiResponse, String contentType) {
         Map<String, Object> wrapperMap = null;
         if (isResponseJson(apiResponse, contentType)) {
             if (isArrayInJson(apiResponse, contentType)) {
@@ -771,7 +727,7 @@ public class DefaultBackEndFunctionalTestScenarioPlayer implements BackEndFuncti
                 try {
                     wrapperMap = JsonUtils.readObjectFromJsonText(wrapperString, Map.class);
                 } catch (Exception e) {
-                    log.accept("Can't convert the body to JSON: \n" + wrapperString);
+                    scenario.log("Can't convert the body to JSON: \n" + wrapperString);
                     throw new FunctionalTestException("Can't convert the body to JSON.", e);
                 }
             }
