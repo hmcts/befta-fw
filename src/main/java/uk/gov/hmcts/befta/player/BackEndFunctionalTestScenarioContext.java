@@ -82,6 +82,10 @@ public class BackEndFunctionalTestScenarioContext {
         dynamicValueInjector.injectDataFromContextAfterApiCall();
     }
 
+    synchronized void injectDataFromContextAfterPoll() {
+        dynamicValueInjector.injectDataFromContextAfterPoll();
+    }
+
     public synchronized String getCurrentScenarioTag() {
         return BeftaUtils.getScenarioTag(scenario);
     }

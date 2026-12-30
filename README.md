@@ -1035,3 +1035,16 @@ In this example, the framework will wait for 10 seconds before making the reques
 it is submitted to call the [Get User Details] operation of [User Management Service] with a delay of [5] seconds [after] the call
 ```
 Here, the framework will wait for 5 seconds after making the request to "Get User Details" operation of the "User Management Service" before proceeding with the next steps.
+
+## 11) Polling for the expected HTTP response
+
+Use this step after preparing a request for an operation that is safe to repeat.
+
+```gherkin
+And it polls the [Global Search] operation of [CCD Data Store] for up to [5] seconds [to allow for Logstash indexing]
+```
+
+BEFTA sends the prepared request immediately, then retries after 500 milliseconds until the response matches the
+scenario's expected response fixture or the specified time expires. The first matching response is available to
+the usual response assertions. A timeout reports the last mismatch and the reason given in the step. Use the
+standard submission step for writes.
